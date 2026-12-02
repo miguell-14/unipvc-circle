@@ -1,0 +1,53 @@
+const mongoose = require('mongoose');
+
+const userSchema = new mongoose.Schema(
+  {
+    nome: {
+      type: String,
+      required: [true, 'O nome é obrigatório.'],
+      trim: true,
+      minlength: [2, 'O nome tem de ter pelo menos 2 caracteres.'],
+      maxlength: [80, 'O nome tem no máximo 80 caracteres.'],
+    },
+    email: {
+      type: String,
+      required: [true, 'O email é obrigatório.'],
+      // unique cria um índice único na base de dados. Não é um validador:
+      // um email repetido dá o erro do MongoDB com code 11000, que as rotas
+      // devem converter em 409.
+      unique: true,
+      lowercase: true,
+      trim: true,
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'O email não é válido.'],
+    },
+    // Guardamos só o hash do bcrypt, nunca a palavra-passe.
+    // select: false faz com que as consultas não devolvam este campo.
+    // No login é preciso pedi-lo: User.findOne({ email }).select('+passwordHash')
+    passwordHash: {
+      type: String,
+      required: true,
+      select: false,
+    },
+    papel: {
+      type: String,
+      enum: {
+        values: ['estudante', 'organizacao', 'admin'],
+        message: 'Papel inválido: {VALUE}.',
+      },
+      default: 'estudante',
+    },
+  },
+  {
+    timestamps: true, // createdAt e updatedAt
+    toJSON: {
+      // Segunda proteção: mesmo que o documento tenha o hash carregado
+      // (por exemplo logo a seguir a User.create), res.json(user) não o envia.
+      transform(doc, ret) {
+        delete ret.passwordHash;
+        return ret;
+      },
+    },
+  }
+);
+
+module.exports = mongoose.model('User', userSchema);

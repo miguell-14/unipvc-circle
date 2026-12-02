@@ -10,6 +10,10 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { Server } = require('socket.io');
 
+// Regista os modelos no Mongoose. Quando a ligação abre, o Mongoose cria
+// os índices que faltam (autoIndex), incluindo os únicos de Follow e Attendance.
+require('./models');
+
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = process.env.MONGODB_URI;
 
