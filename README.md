@@ -2,7 +2,7 @@
 
 Aplicação web para estudantes, núcleos e associação de estudantes da UNIPVC descobrirem e partilharem eventos, com avisos e comentários em tempo real. Projeto de grupo de Sistemas de Informação em Rede 2026/27.
 
-**URL público:** _(preencher depois do deploy)_
+**URL público:** https://unipvc-circle.onrender.com
 
 ## Estrutura
 
