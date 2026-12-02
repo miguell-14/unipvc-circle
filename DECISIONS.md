@@ -6,7 +6,8 @@ Registo das decisões do grupo (o que se decidiu, porquê, quando).
 
 - O GitHub Classroom foi descontinuado a 28 ago 2026, por isso o repositório foi criado pelo grupo diretamente no GitHub.
 - Convenção das mensagens de commit: `feat:` funcionalidade nova, `fix:` correção, `docs:` documentação, `chore:` configuração e dependências. Título com cerca de 70 caracteres no máximo, a dizer o que o commit faz.
-- Funcionalidades entram por Pull Request, para o histórico mostrar o contributo de cada elemento (pedido no enunciado).
+- Uma branch por funcionalidade, criada a partir da `main`: `feature/...` para funcionalidades (por exemplo `feature/login`) e `fix/...` para correções.
+- Cada branch entra na `main` por Pull Request, com uma descrição do que muda, para o histórico mostrar o contributo de cada elemento (pedido no enunciado).
 
 ## Deploy (2 dez 2026)
 
@@ -30,10 +31,37 @@ _A preencher depois do teste._
 - Tempo a acordar (primeiro pedido depois de adormecer): ___ s
 - Conclusão: ___ (se demorar muito, abrir o URL uns minutos antes de cada teste e demonstração)
 
+## Modelo de dados e rotas (2 dez 2026)
+
+Detalhes em `docs/modelo-dados.md` e `docs/api.md`.
+
+- **Nomes:** os modelos e os caminhos da API estão em inglês (`Event`, `/events`); os campos estão em português sem acentos (`titulo`, `inicio`, `organizacao`), como no modelo planeado. As datas de criação e alteração ficam com os nomes do Mongoose (`createdAt`, `updatedAt`).
+- **Enums sem acentos e em minúsculas** (`academico`, `nucleo`): evitam erros de comparação por causa de acentos ou maiúsculas. Os rótulos com acentos ficam no frontend.
+- **Coleções separadas para Follow, Attendance e Comment**, em vez de listas dentro do User ou do Event: essas listas cresceriam sem limite, precisamos de pesquisar nos dois sentidos, e o índice único impede duplicados na própria base de dados.
+- **Contagens calculadas, não guardadas** (quantos "vou", quantos seguidores): evita contadores dessincronizados. Com a escala do projeto, contar é rápido.
+- **Uma organização por conta** (índice único em `Organization.dono`): as rotas descobrem a organização a partir do token e o ecrã da organização fica mais simples.
+- **Eventos cancelados não se apagam:** ficam com `estado: "cancelado"` e o motivo (obrigatório), para quem os marcou perceber o que aconteceu.
+- **Notification com `texto` pronto a mostrar** (acrescentado ao modelo planeado) e referência a Event, Announcement ou Organization (`refPath`): a lista de notificações e o evento `notification:new` não precisam de ir buscar mais dados.
+- **`passwordHash` protegido duas vezes:** `select: false` (as consultas não o devolvem) e `toJSON` (o `res.json` remove-o).
+- **Índices criados pelo Mongoose** ao ligar à base (`autoIndex`). Num projeto maior desligava-se em produção; aqui as coleções são pequenas.
+- **Seguir e "Vou"/"Tenho interesse" com `PUT`/`DELETE`**, que são idempotentes: repetir o pedido não muda nada.
+- **Cancelar é uma ação própria** (`POST /events/:id/cancel`) e não um `PATCH` ao estado, porque tem regras próprias (motivo, notificações, não se anula).
+- **Feed ordenado por publicação** (`createdAt`), para um `event:new` em tempo real entrar no topo. A agenda por data é `GET /events`.
+
 ## Layout
 
 - Aplicação web com layout vertical, pensado para telemóvel (360 px), nas duas zonas (estudante e organização). No computador aparece numa coluna central.
 
-## Por decidir
+## Frontend (2 dez 2026)
 
-- Frontend: React + Vite (recomendado) ou HTML e JavaScript simples.
+- **Decisão:** React + Vite, na pasta `client/`.
+- **Porquê:**
+  - A app tem vários ecrãs que repetem as mesmas peças. O cartão de evento, por exemplo, aparece no feed, na agenda e na página da organização. Com componentes, cada peça escreve-se uma vez.
+  - Nas atualizações em tempo real (`event:new`, `comment:new`, `notification:new`), basta alterar o estado e o React atualiza o ecrã, sem mexer no DOM à mão.
+  - O Vite cria o projeto React com um comando e recarrega o browser ao gravar.
+- **Alternativa posta de parte:** HTML e JavaScript simples. Não precisava de build, mas cada ecrã e cada atualização em tempo real teriam de ser montados à mão no DOM.
+- **O que muda quando se criar o projeto Vite** (cartão "Frontend: base", semana 2):
+  - **Produção:** continua a haver um só URL. O Render faz o build do `client/` e o Express serve a pasta `client/dist`. O build command passa a ser `cd client && npm install && npm run build && cd ../server && npm install`.
+  - **Recarregar páginas:** o Express tem de devolver o `index.html` em todos os caminhos que não sejam `/api` (por exemplo `/evento/123`). Sem isso, recarregar uma página do React dá 404.
+  - **Desenvolvimento:** o Vite corre na porta 5173, com um proxy de `/api` e `/socket.io` para o Express (porta 3000). O browser fala só com um endereço, por isso continua a não ser preciso CORS.
+  - Até lá, o `client/` mantém a página de teste de ligação.
