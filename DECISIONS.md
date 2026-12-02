@@ -23,13 +23,17 @@ Registo das decisões do grupo (o que se decidiu, porquê, quando).
 - **Diagnóstico:** com `dns.setServers(['1.1.1.1', '8.8.8.8'])` o Node resolvia o SRV e a ligação funcionava.
 - **Decisão:** forçar `1.1.1.1` e `8.8.8.8` no início de `server/src/index.js`. Funciona em local e no Render, e evita que cada elemento tenha de mexer no DNS do seu computador.
 
-### Plano gratuito do Render: o serviço adormece?
+### Plano gratuito do Render: o serviço adormece? (testado a 2 dez 2026)
 
-_A preencher depois do teste._
-
-- Tempo de inatividade até adormecer: ___
-- Tempo a acordar (primeiro pedido depois de adormecer): ___ s
-- Conclusão: ___ (se demorar muito, abrir o URL uns minutos antes de cada teste e demonstração)
+- **Tempo até adormecer:** 15 minutos sem tráfego, segundo a documentação do Render. Contam os pedidos HTTP e as mensagens em WebSockets abertos. Um socket aberto mas parado não mantém o serviço acordado.
+- **Tempo a acordar:** 17,5 s no primeiro pedido, medido a 2 dez; o pedido seguinte demorou 0,3 s. A documentação fala em cerca de um minuto, por isso pode demorar mais.
+- **WebSockets:** funcionam no Render. Com o Socket.IO obrigado a usar só WebSocket, a mensagem chegou ao segundo cliente em 70 a 145 ms.
+- **Deploy automático:** cada merge na `main` faz deploy e reinicia o servidor. O PR #1 entrou às 10h34 e o servidor reiniciou às 10h35.
+- **Conclusão:** abrir o URL uns 2 minutos antes de cada teste com utilizadores e antes da apresentação. O `uptime` do `/health` mostra se o servidor acabou de arrancar.
+- **Outros limites do plano gratuito:**
+  - 750 horas por mês, que chegam para um serviço sempre ligado.
+  - O disco apaga-se a cada deploy e quando o serviço adormece, por isso nenhum ficheiro (por exemplo, imagens de eventos) pode ficar guardado no servidor.
+  - O servidor pode reiniciar a qualquer momento (e reinicia a cada deploy). O cliente Socket.IO tem de voltar a entrar nas salas quando religa.
 
 ## Modelo de dados e rotas (2 dez 2026)
 
