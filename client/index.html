@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UNIPVC Circle · teste de ligação</title>
+  <style>
+    :root { --azul: #0B5C8A; --fundo: #f3f6f8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--fundo); color: #1b2a33; }
+    main { max-width: 480px; margin: 0 auto; min-height: 100vh; background: #fff; display: flex; flex-direction: column; }
+    header { background: var(--azul); color: #fff; padding: 16px; }
+    header h1 { margin: 0; font-size: 1.1rem; }
+    #estado { font-size: .85rem; opacity: .9; margin-top: 4px; }
+    ul { list-style: none; margin: 0; padding: 12px 16px; flex: 1; overflow-y: auto; }
+    li { background: var(--fundo); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; word-break: break-word; }
+    li small { display: block; color: #6b7b86; font-size: .75rem; }
+    form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid #dde4e8; }
+    input { flex: 1; font-size: 1rem; padding: 10px 12px; border: 1px solid #c3ced5; border-radius: 10px; }
+    button { font-size: 1rem; padding: 10px 16px; border: 0; border-radius: 10px; background: var(--azul); color: #fff; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>UNIPVC Circle · teste de ligação</h1>
+      <div id="estado">A ligar…</div>
+    </header>
+    <ul id="lista"></ul>
+    <form id="form">
+      <input id="texto" autocomplete="off" placeholder="Escreve uma mensagem" maxlength="500" />
+      <button type="submit">Enviar</button>
+    </form>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const estado = document.getElementById('estado');
+    const lista = document.getElementById('lista');
+    const form = document.getElementById('form');
+    const texto = document.getElementById('texto');
+    let ligados = 0;
+
+    function mostrarEstado(ligado) {
+      estado.textContent = ligado
+        ? `Ligado · ${ligados} pessoa(s) ligada(s)`
+        : 'Sem ligação ao servidor';
+    }
+
+    socket.on('connect', () => mostrarEstado(true));
+    socket.on('disconnect', () => mostrarEstado(false));
+    socket.on('ligados', (n) => { ligados = n; mostrarEstado(socket.connected); });
+
+    socket.on('mensagem', (m) => {
+      const li = document.createElement('li');
+      const corpo = document.createElement('span');
+      corpo.textContent = m.texto; // textContent: nunca interpretar HTML
+      const hora = document.createElement('small');
+      hora.textContent = new Date(m.hora).toLocaleTimeString('pt-PT');
+      li.append(corpo, hora);
+      lista.appendChild(li);
+      lista.scrollTop = lista.scrollHeight;
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const valor = texto.value.trim();
+      if (!valor) return;
+      socket.emit('mensagem', valor);
+      texto.value = '';
+    });
+  </script>
+</body>
+</html>
