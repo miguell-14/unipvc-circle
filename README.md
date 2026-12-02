@@ -7,7 +7,9 @@ Aplicação web para estudantes, núcleos e associação de estudantes da UNIPVC
 ## Estrutura
 
 - `server/`: Express, Mongoose e Socket.IO (API em `/api/v1`).
-- `client/`: página do cliente. Nesta fase é só uma página de teste de ligação; o servidor serve-a, por isso o URL é um só.
+- `client/`: frontend em React + Vite. Nesta fase é só uma página de teste de ligação; o servidor serve-a, por isso o URL é um só.
+- `docs/api.md`: tabela de rotas da API v1.
+- `docs/modelo-dados.md`: modelo de dados (diagrama Mermaid, relações e índices).
 - `DECISIONS.md`: decisões do grupo e porquê.
 
 ## Correr localmente
