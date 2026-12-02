@@ -1,6 +1,6 @@
 # API v1: tabela de rotas
 
-Rotas REST planeadas para o UNIPVC Circle. **Ainda não estão implementadas**, com exceção de `/health`. Esta tabela é o contrato entre o backend e o frontend: se uma rota mudar durante a implementação, a tabela é atualizada no mesmo Pull Request.
+Rotas REST planeadas para o UNIPVC Circle. Só funcionam as que estão marcadas com **Já implementada**; as outras ainda estão por fazer. Esta tabela é o contrato entre o backend e o frontend: se uma rota mudar durante a implementação, a tabela é atualizada no mesmo Pull Request.
 
 O modelo de dados está em [modelo-dados.md](modelo-dados.md) e os esquemas em `server/src/models/`.
 
@@ -58,18 +58,19 @@ Todos os erros têm o mesmo formato:
 
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
-| POST | `/auth/register` | público | `{ nome, email, password, papel? }`. `papel` é `estudante` (por omissão) ou `organizacao`. `password` com pelo menos 8 caracteres | 201 `{ token, user }`. 409 se o email já existe |
-| POST | `/auth/login` | público | `{ email, password }` | 200 `{ token, user }`. 401 com a mesma mensagem quer o email não exista, quer a palavra-passe esteja errada |
+| POST | `/auth/register` | público | `{ nome, email, password, papel? }`. `papel` é `estudante` (por omissão) ou `organizacao`. `password` com pelo menos 8 caracteres e no máximo 72 bytes | 201 `{ token, user }`. 400 com `detalhes` de todos os campos errados. 409 se o email já existe. **Já implementada** |
+| POST | `/auth/login` | público | `{ email, password }` | 200 `{ token, user }`. 400 se faltar o email ou a palavra-passe. 401 com a mesma mensagem quer o email não exista, quer a palavra-passe esteja errada. **Já implementada** |
 
 - Ninguém se regista como `admin`: um pedido com `papel: "admin"` dá 400. A conta de admin é criada à parte (por exemplo, com um script de seed).
 - A mensagem do 401 no login é igual nos dois casos para não revelar que emails estão registados.
+- O limite de 72 bytes existe porque o bcrypt ignora o que vem a seguir. As letras com acento ocupam 2 bytes.
 - `user` nunca inclui o `passwordHash` (ver `server/src/models/User.js`).
 
 ## Utilizadores
 
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
-| GET | `/users/me` | autenticado | — | 200 `user` |
+| GET | `/users/me` | autenticado | — | 200 `user`. **Já implementada** |
 | PATCH | `/users/me` | autenticado | `{ nome?, password?, passwordAtual? }`. Para mudar a palavra-passe é obrigatório enviar a atual | 200 `user`. 400 se `passwordAtual` estiver errada |
 | GET | `/users` | `admin` | Query opcional: `papel` | 200 `[user]` |
 | PATCH | `/users/:id` | `admin` | `{ papel }` | 200 `user` |
@@ -80,7 +81,7 @@ Todos os erros têm o mesmo formato:
 |---|---|---|---|---|
 | GET | `/organizations` | público | Query opcional: `tipo` (`nucleo` ou `associacao`) | 200 `[organization]`, só as validadas |
 | GET | `/organizations?estado=pendente` | `admin` | Query: `estado` (`pendente`, `validada` ou `rejeitada`) | 200 `[organization]` nesse estado. Sem papel `admin`, `estado` é ignorado |
-| GET | `/organizations/mine` | `organizacao` | — | 200 `organization` do utilizador, em qualquer estado. 404 se ainda não criou nenhuma |
+| GET | `/organizations/mine` | `organizacao` | — | 200 `organization` do utilizador, em qualquer estado. 404 se ainda não criou nenhuma. **Já implementada** |
 | GET | `/organizations/:id` | público (token opcional) | — | 200 `organization` com `seguidores` (número) e `aSeguir` (`true`/`false`; sempre `false` sem token). 404 se não estiver validada, exceto para o dono e o admin |
 | POST | `/organizations` | `organizacao` | `{ nome, descricao?, tipo }` | 201 `organization` com `estadoValidacao: "pendente"`. 409 se o utilizador já tem uma organização ou se o nome já existe |
 | PATCH | `/organizations/:id` | `organizacao` (dona) | `{ nome?, descricao? }` | 200 `organization` |

@@ -14,8 +14,18 @@ const { Server } = require('socket.io');
 // os índices que faltam (autoIndex), incluindo os únicos de Follow e Attendance.
 require('./models');
 
+const { notFound, errorHandler } = require('./middleware/errors');
+
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = process.env.MONGODB_URI;
+
+// Sem o segredo do JWT não há login possível. Mais vale o servidor não
+// arrancar, com uma mensagem clara, do que arrancar com um segredo fraco.
+// No Render, um deploy que não arranca não substitui a versão em produção.
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  console.error('Falta o JWT_SECRET no .env (mínimo 32 caracteres). Ver o README.');
+  process.exit(1);
+}
 
 const app = express();
 app.use(express.json());
@@ -30,8 +40,19 @@ app.get('/api/v1/health', (req, res) => {
   res.json({ ok: true, db: dbState(), uptime: Math.round(process.uptime()) });
 });
 
+// Rotas da API: cada ficheiro de routes/ trata de um recurso
+app.use('/api/v1/auth', require('./routes/auth'));
+app.use('/api/v1/users', require('./routes/users'));
+app.use('/api/v1/organizations', require('./routes/organizations'));
+
+// Qualquer outro caminho /api responde 404 em JSON
+app.use('/api', notFound);
+
 // O servidor também serve a página de teste de client/ (um só URL, sem CORS)
 app.use(express.static(path.join(__dirname, '..', '..', 'client')));
+
+// Tratamento de erros: tem de ser o último app.use
+app.use(errorHandler);
 
 // Socket.IO no mesmo servidor HTTP
 const server = http.createServer(app);
