@@ -1,4 +1,6 @@
 require('dotenv').config();
+require('node:dns').setServers(['1.1.1.1', '8.8.8.8']);
+console.log('DNS em uso:', require('node:dns').getServers());
 
 const path = require('path');
 const http = require('http');
