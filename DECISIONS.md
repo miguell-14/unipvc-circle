@@ -65,3 +65,21 @@ Detalhes em `docs/modelo-dados.md` e `docs/api.md`.
   - **Recarregar páginas:** o Express tem de devolver o `index.html` em todos os caminhos que não sejam `/api` (por exemplo `/evento/123`). Sem isso, recarregar uma página do React dá 404.
   - **Desenvolvimento:** o Vite corre na porta 5173, com um proxy de `/api` e `/socket.io` para o Express (porta 3000). O browser fala só com um endereço, por isso continua a não ser preciso CORS.
   - Até lá, o `client/` mantém a página de teste de ligação.
+
+## Autenticação (2 dez 2026)
+
+- **bcryptjs em vez de bcrypt:** é o mesmo algoritmo e o mesmo formato de hash (`$2b$`), mas escrito só em JavaScript. O `bcrypt` precisa de compilar código nativo, o que pode falhar no Render ou no computador de algum elemento. O bcryptjs é um pouco mais lento, o que não se nota com o nosso número de utilizadores. Custo 10.
+- **Palavra-passe com 8 caracteres a 72 bytes:** o bcrypt ignora o que vem depois dos 72 bytes (confirmámos num teste), por isso recusamos palavras-passe mais compridas em vez de as cortar sem avisar.
+- **JWT com `{ id, papel }`, válido 7 dias, algoritmo HS256.** O `JWT_SECRET` tem de ter pelo menos 32 caracteres e o servidor não arranca sem ele. O segredo local e o do Render são diferentes.
+- **O papel vem do token, sem consultar a base de dados em cada pedido.** Consequência aceite: se o admin mudar o papel de alguém, a mudança só conta no login seguinte (no máximo 7 dias).
+- **Login seguro:**
+  - O email e a palavra-passe têm de ser texto; isto impede a injeção NoSQL com `{ "$ne": null }`.
+  - Email inexistente e palavra-passe errada dão a mesma mensagem, para não revelar que emails estão registados.
+- **Erros num só sítio** (`server/src/middleware/errors.js`): validações do Mongoose dão 400 com `detalhes`, email repetido dá 409, e o resto dá 500 sem detalhes internos. O formato é o de `docs/api.md`.
+- **`asyncHandler`:** o Express 4 não apanha erros de rotas `async`. Envolvemos cada rota numa função que passa o erro ao tratamento central.
+- **`GET /users/me` em vez de `GET /auth/me`:** o cartão do Trello dizia `/auth/me`, mas seguimos o `docs/api.md`, onde todas as rotas do próprio utilizador ficam em `/users/me`.
+- **Seed:**
+  - As credenciais vêm só do `.env` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_PASSWORD`).
+  - As contas de demonstração usam o domínio `.test`, que está reservado e nunca pertence a ninguém.
+  - Pode correr-se várias vezes, porque atualiza as contas em vez de as duplicar.
+- **Testes:** `npm run test:auth [url]` verifica o "PRONTO QUANDO" do cartão (401, 403, registo e login) em local ou no URL público.
