@@ -14,7 +14,8 @@ require('dotenv').config();
 require('node:dns').setServers(['1.1.1.1', '8.8.8.8']);
 
 const mongoose = require('mongoose');
-const { User, Organization, Event, Follow, Attendance, Comment } = require('../src/models');
+const { User, Organization, Event, Follow, Attendance, Comment, Announcement, Notification } = require('../src/models');
+const { notifyAnnouncement } = require('../src/services/notifications');
 const { validatePassword, hashPassword } = require('../src/utils/password');
 const dados = require('./seed-data');
 
@@ -108,6 +109,18 @@ async function main() {
   for (const { email, evento, texto } of dados.comentarios) {
     const comentario = { evento: eventos[evento]._id, autor: contas[email]._id, texto };
     await Comment.updateOne(comentario, {}, { upsert: true });
+  }
+  // As notificações são criadas pelo mesmo código da API. Se o aviso já existir,
+  // ficam outra vez por ler, para a demonstração começar sempre igual.
+  for (const { organizacao, evento, texto } of dados.avisos) {
+    const aviso = { organizacao: organizacoes[organizacao]._id, evento: eventos[evento]?._id ?? null, texto };
+    const existente = await Announcement.findOne(aviso);
+    if (existente) {
+      await Notification.updateMany({ referencia: existente._id }, { lida: false });
+    } else {
+      const novo = await Announcement.create(aviso);
+      await notifyAnnouncement(await novo.populate(['organizacao', 'evento']));
+    }
   }
   console.log('\nPronto. As contas de demonstração usam o DEMO_PASSWORD do .env.');
 }

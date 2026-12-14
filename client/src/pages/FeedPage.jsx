@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { Users } from 'lucide-react';
 import { api } from '../api.js';
 import { useLoad } from '../hooks.js';
 import { useSocketEvent } from '../realtime.jsx';
@@ -52,6 +53,9 @@ export default function FeedPage() {
         {dados.temMais && (
           <LoadMoreButton caminho={`/feed?antes=${dados.eventos.at(-1).createdAt}`} setDados={setDados} />
         )}
+        {dados.eventos.length > 0 && !dados.temMais && (
+          <Link to="/organizacoes" className="botao">Descobrir mais organizações</Link>
+        )}
         {dados.eventos.length === 0 && (
           <Empty titulo="O teu feed está vazio">
             <p>Segue um núcleo ou a associação para veres aqui os eventos que publicam.</p>
@@ -64,7 +68,9 @@ export default function FeedPage() {
 
   return (
     <>
-      <PageHeader titulo={`Olá, ${user.nome.split(' ')[0]}`} subtitulo="Novidades das organizações que segues" />
+      <PageHeader titulo={`Olá, ${user.nome.split(' ')[0]}`} subtitulo="Novidades das organizações que segues">
+        <Link to="/organizacoes" className="botao-redondo" aria-label="Organizações"><Users aria-hidden="true" /></Link>
+      </PageHeader>
       {conteudo}
     </>
   );

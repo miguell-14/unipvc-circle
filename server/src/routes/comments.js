@@ -3,7 +3,7 @@ const { Comment } = require('../models');
 const { requireAuth } = require('../middleware/auth');
 const { findEvent } = require('../services/events');
 const { emitToEvent } = require('../realtime');
-const { readDate, readLimit } = require('../utils/query');
+const findPage = require('../utils/findPage');
 const asyncHandler = require('../utils/asyncHandler');
 const HttpError = require('../utils/httpError');
 
@@ -21,16 +21,10 @@ router.get(
   '/events/:id/comments',
   asyncHandler(async (req, res) => {
     const evento = await findEvent(req.params.id);
-    const filtro = { evento: evento._id };
-    const antes = readDate(req.query, 'antes');
-    if (antes) filtro.createdAt = { $lt: antes };
-
-    // A pesquisa vai do mais recente para o mais antigo, senão o limite
-    // apanhava os primeiros comentários e não os últimos. O reverse() repõe a
-    // ordem de leitura. Pede-se um a mais para saber se há anteriores.
-    const limite = readLimit(req.query);
-    const lista = await Comment.find(filtro).sort({ createdAt: -1 }).limit(limite + 1).populate(AUTOR);
-    res.json({ comentarios: lista.slice(0, limite).reverse(), temMais: lista.length > limite });
+    const { lista, temMais } = await findPage(Comment, { evento: evento._id }, req.query, AUTOR);
+    // A lista vem do mais recente para o mais antigo. Uma conversa lê-se ao
+    // contrário, por isso invertemo-la.
+    res.json({ comentarios: lista.reverse(), temMais });
   })
 );
 

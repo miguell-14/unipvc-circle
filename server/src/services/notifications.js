@@ -65,6 +65,21 @@ async function notifyCancelledEvent(evento) {
   });
 }
 
+// Aviso escrito pela organização: vai para os seguidores e, se for sobre um
+// evento, também para quem o marcou.
+async function notifyAnnouncement({ _id, organizacao, evento, texto }) {
+  const [seguidores, marcaram] = await Promise.all([
+    getFollowers(organizacao._id),
+    evento ? getAttendees(evento._id) : [],
+  ]);
+  await notify([...seguidores, ...marcaram], {
+    tipo: 'aviso',
+    referencia: _id,
+    modeloReferencia: 'Announcement',
+    texto: `${organizacao.nome}${evento ? `, sobre "${evento.titulo}"` : ''}: ${texto}`,
+  });
+}
+
 // O admin validou ou rejeitou uma organização: avisa o dono.
 async function notifyValidation(organizacao) {
   const validada = organizacao.estadoValidacao === 'validada';
@@ -78,9 +93,9 @@ async function notifyValidation(organizacao) {
   });
 }
 
-// Quando isto corre, o evento já está gravado. Se as notificações falharem,
-// registamos o erro no log e o pedido continua: com um erro 500, a organização
-// ia tentar outra vez e publicava o evento em duplicado.
+// Quando isto corre, o evento ou o aviso já está gravado. Se as notificações
+// falharem, registamos o erro no log e o pedido continua: com um erro 500, a
+// organização ia tentar outra vez e publicava em duplicado.
 const logErrors = (fn) => (...args) =>
   fn(...args).catch((err) => console.error('Falhou o envio de notificações:', err));
 
@@ -88,5 +103,6 @@ module.exports = {
   notifyNewEvent: logErrors(notifyNewEvent),
   notifyChangedEvent: logErrors(notifyChangedEvent),
   notifyCancelledEvent: logErrors(notifyCancelledEvent),
+  notifyAnnouncement: logErrors(notifyAnnouncement),
   notifyValidation: logErrors(notifyValidation),
 };

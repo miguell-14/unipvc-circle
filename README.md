@@ -6,12 +6,10 @@ Aplicação web para os estudantes da UNIPVC descobrirem os eventos dos núcleos
 
 ## O que já faz
 
-- **Estudante:** segue organizações, recebe os eventos novos no feed sem recarregar, filtra a agenda por dia e categoria, marca "Vou" ou "Tenho interesse" e comenta os eventos ao vivo.
-- **Organização:** pede a validação e, depois de validada, publica, edita e cancela eventos. Responde às perguntas nos comentários e pode apagá-los. Quem marcou um evento é avisado, se tiver a app aberta, quando a hora ou o local mudam ou quando é cancelado.
+- **Estudante:** segue organizações, recebe os eventos novos no feed sem recarregar, filtra a agenda por dia e categoria, marca "Vou" ou "Tenho interesse" e comenta os eventos ao vivo. No separador Avisos tem as novidades, as alterações e os cancelamentos, com um contador dos que estão por ler que sobe em tempo real.
+- **Organização:** pede a validação e, depois de validada, publica, edita e cancela eventos. Envia avisos aos seguidores e, se forem sobre um evento, também a quem o marcou. Responde às perguntas nos comentários e pode apagá-los. Quando a hora ou o local de um evento mudam, ou quando é cancelado, quem o marcou é avisado sem a organização ter de fazer mais nada.
 - **Administrador:** valida ou rejeita as organizações.
-- **Visitante:** vê a agenda, os eventos, os comentários e as organizações sem criar conta.
-
-**Por fazer:** avisos escritos pela organização e lista de notificações.
+- **Visitante:** vê a agenda, os eventos, os comentários, os avisos e as organizações sem criar conta.
 
 ## Tecnologias
 
@@ -28,7 +26,7 @@ Aplicação web para os estudantes da UNIPVC descobrirem os eventos dos núcleos
 
 - `server/`: Express, Mongoose e Socket.IO (API em `/api/v1`). Dentro de `server/src/`:
   - `index.js`: arranca o servidor e liga as rotas;
-  - `routes/`: um ficheiro por recurso (contas, organizações, eventos, feed, comentários);
+  - `routes/`: um ficheiro por recurso (contas, organizações, eventos, feed, comentários, avisos, notificações);
   - `middleware/`: sessão, papéis, organização de quem publica e tratamento de erros;
   - `services/`: o que várias rotas partilham (formato dos eventos e notificações);
   - `realtime.js`: ligação e salas do Socket.IO;
@@ -38,9 +36,9 @@ Aplicação web para os estudantes da UNIPVC descobrirem os eventos dos núcleos
 - `client/`: frontend em React + Vite. O `npm run build` cria `client/dist`, que o Express serve, por isso o URL é um só. Dentro de `client/src/`:
   - `App.jsx`: que ecrã aparece em cada endereço e quem o pode ver;
   - `pages/`: um ficheiro por ecrã;
-  - `components/`: peças usadas em vários ecrãs (cartão de evento, comentários, campos, navegação);
+  - `components/`: peças usadas em vários ecrãs (cartão de evento, avisos, comentários, campos, navegação);
   - `api.js`: pedidos à API, com o token e os erros;
-  - `session.jsx`, `realtime.jsx`, `toast.jsx`: sessão, Socket.IO e avisos no topo do ecrã;
+  - `session.jsx`, `realtime.jsx`, `notifications.jsx`, `toast.jsx`: sessão, Socket.IO, notificações por ler e mensagens no topo do ecrã;
   - `hooks.js`: carregar dados, relógio e formulários;
   - `format.js`: datas e nomes das categorias;
   - `styles/`: cores e medidas em `tokens.css`, o resto em `app.css`.
@@ -52,10 +50,12 @@ Aplicação web para os estudantes da UNIPVC descobrirem os eventos dos núcleos
 | `/entrar`, `/registar` | visitantes | login e criação de conta (estudante ou organização) |
 | `/` | todos | o ecrã inicial de cada papel: feed, organização ou validação |
 | `/agenda` | todos, mesmo sem conta | eventos por dia, com filtros (`?categoria=festas&dia=2026-12-17`) |
-| `/evento/:id` | todos, mesmo sem conta | detalhe, "Vou", "Tenho interesse" e comentários ao vivo; a organização dona edita e cancela |
+| `/evento/:id` | todos, mesmo sem conta | detalhe, avisos, "Vou", "Tenho interesse" e comentários ao vivo; a organização dona edita, avisa e cancela |
+| `/aviso/:id` | todos, mesmo sem conta | um aviso, com o texto completo |
 | `/organizacoes`, `/organizacao/:id` | todos, mesmo sem conta | lista, página e botão de seguir |
+| `/avisos` | estudante | notificações, com as que estão por ler em destaque |
 | `/perfil` | com sessão | eventos marcados e terminar sessão |
-| `/gerir`, `/gerir/dados`, `/gerir/evento/...` | organização | estado da validação, dados e eventos |
+| `/gerir`, `/gerir/dados`, `/gerir/evento/...`, `/gerir/aviso` | organização | estado da validação, dados, eventos e avisos |
 | `/validar` | admin | pedidos de validação |
 
 ## Correr localmente
@@ -77,8 +77,8 @@ Iniciar sessão com `estudante@demo.test` e o `DEMO_PASSWORD` do `.env`.
 
 Outros comandos (dentro de `server/`):
 
-- `npm run seed`: cria ou atualiza a conta de admin, dois estudantes, quatro organizações fictícias, 15 eventos (passados, a decorrer e futuros) e alguns comentários. As datas contam a partir do dia de hoje, por isso convém corrê-lo antes de cada sessão de testes. Usa a base do `MONGODB_URI`, que é a mesma do site público.
-- `npm run test:api`: testa organizações, eventos, seguir, "Vou", feed, comentários e tempo real. Arranca o seu próprio servidor e usa uma base à parte, que apaga no fim, por isso não precisa de mais nada a correr nem mexe no site público.
+- `npm run seed`: cria ou atualiza a conta de admin, dois estudantes, quatro organizações fictícias, 15 eventos (passados, a decorrer e futuros), alguns comentários e três avisos, que ficam por ler. As datas contam a partir do dia de hoje, por isso convém corrê-lo antes de cada sessão de testes. Usa a base do `MONGODB_URI`, que é a mesma do site público.
+- `npm run test:api`: testa organizações, eventos, seguir, "Vou", feed, notificações, avisos, comentários e tempo real. Arranca o seu próprio servidor e usa uma base à parte, que apaga no fim, por isso não precisa de mais nada a correr nem mexe no site público.
 - `npm run test:socket [url]`: testa a ligação em tempo real, com e sem sessão iniciada (com o servidor a correr).
 - `npm run test:auth [url]`: testa o registo, o login, o 401 e o 403 (com o servidor a correr). Cada execução cria uma conta de teste `teste-...@teste.test`.
 
@@ -137,6 +137,12 @@ Todos os caminhos começam por `/api/v1` e trocam JSON. A sessão vai no cabeça
 | GET | `/events/:id/comments` | todos | comentários, 20 de cada vez (`antes` pede os anteriores) |
 | POST | `/events/:id/comments` | com sessão | comenta |
 | DELETE | `/comments/:id` | autor, organização do evento ou admin | apaga um comentário |
+| GET | `/announcements` | todos | avisos, 20 de cada vez (filtros `organizacao` e `evento`; `antes` pede os anteriores) |
+| GET | `/announcements/:id` | todos | um aviso |
+| POST | `/announcements` | organização validada | envia um aviso aos seguidores; se for sobre um evento seu, também a quem o marcou |
+| GET | `/notifications` | com sessão | as próprias notificações, 20 de cada vez, e quantas estão por ler |
+| PATCH | `/notifications/read-all` | com sessão | marca todas como lidas |
+| PATCH | `/notifications/:id/read` | com sessão | marca uma como lida |
 | GET | `/health` | todos | estado do servidor e da ligação à base de dados |
 
 Os erros têm todos o mesmo formato, `{ "erro": "...", "detalhes": { "campo": "..." } }`, com um destes códigos: 400 (dados inválidos), 401 (sem sessão), 403 (sem permissão), 404 (não existe) ou 409 (conflito, por exemplo um email repetido ou um evento já cancelado).
@@ -148,7 +154,7 @@ A ligação Socket.IO usa o mesmo token e é recusada sem ele. Cada utilizador e
 | Evento | Quem recebe | Quando |
 |---|---|---|
 | `event:new` | os seguidores da organização | é publicado um evento |
-| `notification:new` | o destinatário | um evento é publicado, alterado ou cancelado, ou há resposta à validação |
+| `notification:new` | o destinatário | um evento é publicado, alterado ou cancelado, uma organização envia um aviso ou há resposta à validação |
 | `comment:new`, `comment:deleted` | quem tem a página do evento aberta | alguém comenta ou apaga um comentário |
 
 ## Modelo de dados
