@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
-import { Pencil, Plus } from 'lucide-react';
+import { Megaphone, Pencil, Plus } from 'lucide-react';
 import { TIPOS } from '../format.js';
 import { useLoad } from '../hooks.js';
 import { useSocketEvent } from '../realtime.jsx';
+import Announcements from '../components/Announcements.jsx';
 import EventSection from '../components/EventSection.jsx';
 import OrganizationForm from '../components/OrganizationForm.jsx';
 import PageHeader from '../components/PageHeader.jsx';
@@ -19,7 +20,7 @@ const AVISOS = {
   },
 };
 
-// O separador "Organização": o estado da validação e os eventos publicados.
+// O separador "Organização": o estado da validação, os eventos e os avisos.
 export default function ManagePage() {
   const { dados: org, erro, recarregar, setDados } = useLoad('/organizations/mine');
   const eventos = useLoad(org ? `/events?organizacao=${org._id}&limite=50` : null);
@@ -67,7 +68,10 @@ export default function ManagePage() {
           <button type="button" className="botao botao--principal" disabled><Plus aria-hidden="true" />Criar evento</button>
         )}
         {estado === 'validada' && (
-          <Link to="/gerir/evento/novo" className="botao botao--principal"><Plus aria-hidden="true" />Criar evento</Link>
+          <div className="acoes">
+            <Link to="/gerir/evento/novo" className="botao botao--principal"><Plus aria-hidden="true" />Criar evento</Link>
+            <Link to="/gerir/aviso" className="botao"><Megaphone aria-hidden="true" />Enviar aviso</Link>
+          </div>
         )}
         {lista && <EventSection titulo="Os teus eventos" eventos={lista} />}
         {lista?.length === 0 && (
@@ -75,6 +79,7 @@ export default function ManagePage() {
             <p>Os eventos que publicares aparecem aqui até terminarem.</p>
           </Empty>
         )}
+        {lista && <Announcements filtro={`organizacao=${org._id}`} />}
       </div>
       {eventos.erro && <ErrorMessage erro={eventos.erro} onRetry={eventos.recarregar} />}
       {!lista && !eventos.erro && <Loading />}

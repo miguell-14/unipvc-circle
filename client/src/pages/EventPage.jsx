@@ -1,11 +1,12 @@
 import { useRef } from 'react';
 import { Link, useParams } from 'react-router';
-import { CalendarDays, MapPin, Pencil } from 'lucide-react';
+import { CalendarDays, MapPin, Megaphone, Pencil } from 'lucide-react';
 import { eventState, formatDay, formatHours, TIPOS } from '../format.js';
 import { useLoad, useNow } from '../hooks.js';
 import { useSocketEvent } from '../realtime.jsx';
 import { useSession } from '../session.jsx';
 import { useToast } from '../toast.jsx';
+import Announcements from '../components/Announcements.jsx';
 import AttendanceButtons from '../components/AttendanceButtons.jsx';
 import CancelEventDialog from '../components/CancelEventDialog.jsx';
 import Comments from '../components/Comments.jsx';
@@ -77,6 +78,11 @@ export default function EventPage() {
             <span><strong>{evento.local}</strong></span>
           </li>
         </ul>
+
+        {/* Antes da descrição: um aviso pode dizer que a sala ou a hora mudou. */}
+        <Announcements filtro={`evento=${id}`} semEvento>
+          {meu && <Link to={`/gerir/evento/${id}/aviso`} className="botao"><Megaphone aria-hidden="true" />Enviar aviso</Link>}
+        </Announcements>
 
         {evento.descricao && <p className="descricao">{evento.descricao}</p>}
 

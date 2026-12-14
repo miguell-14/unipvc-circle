@@ -1,6 +1,7 @@
 import { useParams } from 'react-router';
 import { TIPOS } from '../format.js';
 import { useLoad } from '../hooks.js';
+import Announcements from '../components/Announcements.jsx';
 import EventCard from '../components/EventCard.jsx';
 import FollowButton from '../components/FollowButton.jsx';
 import OrgAvatar from '../components/OrgAvatar.jsx';
@@ -38,6 +39,7 @@ export default function OrganizationPage() {
         <h2>Próximos eventos</h2>
         {eventos.dados?.eventos.map((evento) => <EventCard key={evento._id} evento={evento} />)}
         {eventos.dados?.eventos.length === 0 && <Empty titulo="Sem eventos marcados" />}
+        {eventos.dados && <Announcements filtro={`organizacao=${id}`} />}
       </div>
       {eventos.erro && <ErrorMessage erro={eventos.erro} onRetry={eventos.recarregar} />}
       {!eventos.dados && !eventos.erro && <Loading />}

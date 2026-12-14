@@ -15,6 +15,7 @@ import ProfilePage from './pages/ProfilePage.jsx';
 import ManagePage from './pages/ManagePage.jsx';
 import EditOrganizationPage from './pages/EditOrganizationPage.jsx';
 import EventFormPage from './pages/EventFormPage.jsx';
+import AnnouncementFormPage from './pages/AnnouncementFormPage.jsx';
 import ValidatePage from './pages/ValidatePage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
@@ -67,6 +68,8 @@ export default function App() {
           <Route path="/gerir/dados" element={<EditOrganizationPage />} />
           <Route path="/gerir/evento/novo" element={<EventFormPage />} />
           <Route path="/gerir/evento/:id" element={<EventFormPage />} />
+          <Route path="/gerir/evento/:id/aviso" element={<AnnouncementFormPage />} />
+          <Route path="/gerir/aviso" element={<AnnouncementFormPage />} />
         </Route>
         <Route element={<RequireSession papel="admin" />}>
           <Route path="/validar" element={<ValidatePage />} />

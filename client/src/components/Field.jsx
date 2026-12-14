@@ -48,5 +48,6 @@ export function Choice({ legenda, name, opcoes, inicial, onChange }) {
 export function FormError({ erro }) {
   if (!erro) return null;
   const temCampos = Object.keys(erro.detalhes || {}).length > 0;
-  return <p className="aviso aviso--erro" role="alert">{temCampos ? 'Confirma os campos assinalados.' : erro.message}</p>;
+  if (temCampos) return <p className="aviso aviso--erro aviso--campos" role="alert">Confirma os campos assinalados.</p>;
+  return <p className="aviso aviso--erro" role="alert">{erro.message}</p>;
 }

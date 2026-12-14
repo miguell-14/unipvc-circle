@@ -290,6 +290,8 @@ form { display: grid; gap: var(--espaco); }
 .campo [aria-invalid='true'] { border-color: var(--erro); }
 .campo-dica { font-size: var(--tamanho-s); color: var(--texto-suave); }
 .campo-erro { font-size: var(--tamanho-s); color: var(--erro); }
+/* "Confirma os campos assinalados" sai quando a pessoa já mexeu em todos eles. */
+form:not(:has([aria-invalid='true'])) .aviso--campos { display: none; }
 
 /* Duas opções lado a lado. O botão de rádio verdadeiro continua lá, só não se
    vê: assim funciona com o teclado e com leitores de ecrã. */
