@@ -62,6 +62,19 @@ Antes de implementar as rotas, comparámos `docs/api.md` com os cartões das sem
 - **O texto das notificações é cortado aos 300 caracteres.** Antes, um aviso comprido fazia falhar a notificação.
 - **Uma organização rejeitada que corrige os dados volta a `pendente`.** Como cada conta só pode ter uma organização, sem isto a rejeição era definitiva.
 
+## Eventos, feed e tempo real (14 dez 2026)
+
+- **Pastas:** cada ficheiro de `routes/` recebe o pedido e responde; `services/` tem o que várias rotas partilham; `realtime.js` é o único ficheiro que mexe no Socket.IO.
+- **Um só formato de evento** (`formatEvents`): a agenda, o detalhe, o feed e o `event:new` saem da mesma função, para o frontend usar sempre o mesmo cartão. As contagens da lista toda vêm numa só pesquisa, em vez de uma por evento.
+- **Seguir e "Vou" com `upsert`**, protegidos pelo índice único: dez pedidos ao mesmo tempo criam um só registo (verificado no `test:api`).
+- **Um evento cancelado ou já terminado fica como está:** não se edita, não se cancela e não aceita "Vou" (409).
+- **Publicar não falha por causa das notificações:** quando são criadas, o evento já está gravado. Se derem erro, fica no log. Com um erro 500, a organização tentava outra vez e publicava em duplicado.
+- **Cuidado com `io.to([])`:** no Socket.IO, uma lista vazia de salas envia a toda a gente. Sem a verificação em `emitToUsers`, um evento de uma organização sem seguidores aparecia a todos os utilizadores ligados.
+- **Horas nas notificações em `Europe/Lisbon`:** o servidor do Render trabalha em UTC.
+- **O chat de teste saiu.** A ligação Socket.IO passou a exigir sessão iniciada, e a página de teste mostra agora o feed e os eventos ao vivo.
+- **`npm run test:api` usa uma base à parte** (`unipvc-circle-teste`) e apaga-a no fim. A base do `.env` é a do site público, e um evento de teste ficava lá visível para sempre, porque não há `DELETE`.
+- **Seed com organizações inventadas e datas relativas:** há sempre eventos passados, a decorrer e futuros, seja qual for o dia em que se corre.
+
 ## Layout
 
 - Aplicação web com layout vertical, pensado para telemóvel (360 px), nas duas zonas (estudante e organização). No computador aparece numa coluna central.

@@ -80,13 +80,13 @@ Todos os erros têm o mesmo formato:
 
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
-| GET | `/organizations` | público | Query opcional: `tipo` (`nucleo` ou `associacao`) | 200 `[organization]`, só as validadas |
-| GET | `/organizations?estado=pendente` | `admin` | Query: `estado` (`pendente`, `validada` ou `rejeitada`) | 200 `[organization]` nesse estado. Sem papel `admin`, `estado` é ignorado |
+| GET | `/organizations` | público | Query opcional: `tipo` (`nucleo` ou `associacao`) | 200 `[organization]`, só as validadas. **Já implementada** |
+| GET | `/organizations?estado=pendente` | `admin` | Query: `estado` (`pendente`, `validada` ou `rejeitada`) | 200 `[organization]` nesse estado. Sem papel `admin`, `estado` é ignorado. **Já implementada** |
 | GET | `/organizations/mine` | `organizacao` | — | 200 `organization` do utilizador, em qualquer estado. 404 se ainda não criou nenhuma. **Já implementada** |
-| GET | `/organizations/:id` | público (token opcional) | — | 200 `organization` com `seguidores` (número) e `aSeguir` (`true`/`false`; sempre `false` sem token). 404 se não estiver validada, exceto para o dono e o admin |
-| POST | `/organizations` | `organizacao` | `{ nome, descricao?, tipo, logotipo? }` | 201 `organization` com `estadoValidacao: "pendente"`. 409 se o utilizador já tem uma organização ou se o nome já existe |
-| PATCH | `/organizations/:id` | `organizacao` (dona) | `{ nome?, descricao?, logotipo? }` | 200 `organization`. Se estava `rejeitada`, volta a `pendente` |
-| PATCH | `/organizations/:id/validation` | `admin` | `{ estado }`: `validada` ou `rejeitada` | 200 `organization`. Notifica o dono (`organizacao_validada` ou `organizacao_rejeitada`) |
+| GET | `/organizations/:id` | público (token opcional) | — | 200 `organization` com `seguidores` (número) e `aSeguir` (`true`/`false`; sempre `false` sem token). 404 se não estiver validada, exceto para o dono e o admin. **Já implementada** |
+| POST | `/organizations` | `organizacao` | `{ nome, descricao?, tipo, logotipo? }` | 201 `organization` com `estadoValidacao: "pendente"`. 409 se o utilizador já tem uma organização ou se o nome já existe. **Já implementada** |
+| PATCH | `/organizations/:id` | `organizacao` (dona) | `{ nome?, descricao?, logotipo? }` | 200 `organization`. Se estava `rejeitada`, volta a `pendente`. **Já implementada** |
+| PATCH | `/organizations/:id/validation` | `admin` | `{ estado }`: `validada` ou `rejeitada` | 200 `organization`. Notifica o dono (`organizacao_validada` ou `organizacao_rejeitada`). **Já implementada** |
 
 - Cada conta `organizacao` gere no máximo uma organização (índice único em `dono`). Por isso as rotas de eventos e avisos descobrem a organização a partir do token.
 - `logotipo` é um link `https://`. Para o tirar, envia-se `""`.
@@ -98,9 +98,9 @@ Todos os erros têm o mesmo formato:
 
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
-| PUT | `/organizations/:id/follow` | `estudante` | — | 200 `{ aSeguir: true, seguidores }`. 404 se a organização não existe ou não está validada |
-| DELETE | `/organizations/:id/follow` | `estudante` | — | 200 `{ aSeguir: false, seguidores }` |
-| GET | `/users/me/follows` | `estudante` | — | 200 `[organization]` que o estudante segue |
+| PUT | `/organizations/:id/follow` | `estudante` | — | 200 `{ aSeguir: true, seguidores }`. 404 se a organização não existe ou não está validada. **Já implementada** |
+| DELETE | `/organizations/:id/follow` | `estudante` | — | 200 `{ aSeguir: false, seguidores }`. **Já implementada** |
+| GET | `/users/me/follows` | `estudante` | — | 200 `[organization]` que o estudante segue. **Já implementada** |
 
 - Usamos `PUT` e não `POST` porque seguir é **idempotente**: repetir o pedido deixa tudo igual, e o índice único de Follow impede duplicados. Pela mesma razão, deixar de seguir uma organização que não se segue também responde 200.
 - A resposta traz `seguidores` para o ecrã atualizar o contador sem fazer outro pedido.
@@ -109,11 +109,11 @@ Todos os erros têm o mesmo formato:
 
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
-| GET | `/events` | público (token opcional) | Query opcional: `categoria`, `organizacao`, `estado`, `desde`, `ate`, `pagina`, `limite` | 200 `{ eventos: [event], temMais }` por ordem de `inicio`. Sem `desde`, só os que ainda não terminaram |
-| GET | `/events/:id` | público (token opcional) | — | 200 `event` |
-| POST | `/events` | `organizacao` (validada) | `{ titulo, descricao?, categoria, inicio, fim, local, imagem? }` | 201 `event`. Envia `event:new` aos seguidores e cria notificações `evento_novo`. 400 se `fim` já passou. 403 se a organização não estiver validada |
-| PATCH | `/events/:id` | `organizacao` (dona) | Qualquer parte de `{ titulo, descricao, categoria, inicio, fim, local, imagem }` | 200 `event`. Se mudar `inicio`, `fim` ou `local`, notifica quem marcou "Vou" ou "Tenho interesse" (`evento_alterado`). 409 se o evento estiver cancelado ou já tiver terminado |
-| POST | `/events/:id/cancel` | `organizacao` (dona) | `{ motivoCancelamento }` | 200 `event` com `estado: "cancelado"`. Notifica os seguidores da organização e quem marcou "Vou" ou "Tenho interesse" (`evento_cancelado`). 409 se já estava cancelado ou já terminou |
+| GET | `/events` | público (token opcional) | Query opcional: `categoria`, `organizacao`, `estado`, `desde`, `ate`, `pagina`, `limite` | 200 `{ eventos: [event], temMais }` por ordem de `inicio`. Sem `desde`, só os que ainda não terminaram. **Já implementada** |
+| GET | `/events/:id` | público (token opcional) | — | 200 `event`. **Já implementada** |
+| POST | `/events` | `organizacao` (validada) | `{ titulo, descricao?, categoria, inicio, fim, local, imagem? }` | 201 `event`. Envia `event:new` aos seguidores e cria notificações `evento_novo`. 400 se `fim` já passou. 403 se a organização não estiver validada. **Já implementada** |
+| PATCH | `/events/:id` | `organizacao` (dona) | Qualquer parte de `{ titulo, descricao, categoria, inicio, fim, local, imagem }` | 200 `event`. Se mudar `inicio`, `fim` ou `local`, notifica quem marcou "Vou" ou "Tenho interesse" (`evento_alterado`). 409 se o evento estiver cancelado ou já tiver terminado. **Já implementada** |
+| POST | `/events/:id/cancel` | `organizacao` (dona) | `{ motivoCancelamento }` | 200 `event` com `estado: "cancelado"`. Notifica os seguidores da organização e quem marcou "Vou" ou "Tenho interesse" (`evento_cancelado`). 409 se já estava cancelado ou já terminou. **Já implementada** |
 
 - Em todas as respostas, `event` traz `organizacao` preenchida (`nome`, `tipo`, `logotipo`), `contagens: { vou, interesse }` e `minhaPresenca` (`vou`, `interesse` ou `null`; sempre `null` sem token).
 - **Filtros:** `categoria` aceita `festas`, `desporto`, `cultura` ou `academico`. `estado` aceita `ativo` ou `cancelado`; sem `estado`, vêm os dois (o frontend mostra os cancelados com o motivo).
@@ -133,9 +133,9 @@ Todos os erros têm o mesmo formato:
 
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
-| PUT | `/events/:id/attendance` | `estudante` | `{ tipo }`: `vou` ou `interesse` | 200 `{ minhaPresenca, contagens: { vou, interesse } }`. 409 se o evento estiver cancelado ou já tiver terminado |
-| DELETE | `/events/:id/attendance` | `estudante` | — | 200 `{ minhaPresenca: null, contagens: { vou, interesse } }` |
-| GET | `/users/me/attendances` | `estudante` | Query opcional: `tipo` (`vou` ou `interesse`) | 200 `[{ tipo, evento }]` com `evento` preenchido, por ordem de início. Só os que ainda não terminaram. É a "minha agenda" |
+| PUT | `/events/:id/attendance` | `estudante` | `{ tipo }`: `vou` ou `interesse` | 200 `{ minhaPresenca, contagens: { vou, interesse } }`. 409 se o evento estiver cancelado ou já tiver terminado. **Já implementada** |
+| DELETE | `/events/:id/attendance` | `estudante` | — | 200 `{ minhaPresenca: null, contagens: { vou, interesse } }`. **Já implementada** |
+| GET | `/users/me/attendances` | `estudante` | Query opcional: `tipo` (`vou` ou `interesse`) | 200 `[{ tipo, evento }]` com `evento` preenchido, por ordem de início. Só os que ainda não terminaram. É a "minha agenda". **Já implementada** |
 
 - O `PUT` cria ou substitui (upsert): passar de "Tenho interesse" para "Vou" altera o mesmo registo. O índice único em (utilizador, evento) garante que nunca há dois registos.
 
@@ -143,7 +143,7 @@ Todos os erros têm o mesmo formato:
 
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
-| GET | `/feed` | `estudante` | Query opcional: `limite` (por omissão 20, máximo 50), `antes` (data) | 200 `{ eventos: [event], temMais }` das organizações seguidas, só os que ainda não terminaram, dos publicados mais recentemente para os mais antigos |
+| GET | `/feed` | `estudante` | Query opcional: `limite` (por omissão 20, máximo 50), `antes` (data) | 200 `{ eventos: [event], temMais }` das organizações seguidas, só os que ainda não terminaram, dos publicados mais recentemente para os mais antigos. **Já implementada** |
 
 - O feed é ordenado por publicação (`createdAt`) e não por `inicio`, para bater certo com o tempo real: um `event:new` entra no topo da lista. Para ver os eventos por data, usa-se a agenda (`GET /events`).
 - Para carregar mais, o frontend envia em `antes` o `createdAt` do último evento que recebeu. Aqui não usamos `pagina` porque a lista cresce em cima enquanto a pessoa lê: cada `event:new` empurrava os outros e a página seguinte repetia eventos.
@@ -282,14 +282,15 @@ Num evento cancelado, `estado` passa a `"cancelado"` e aparece `"motivoCancelame
 
 Não é REST, mas está ligado às rotas acima.
 
-- **Ligação:** `io({ auth: { token } })`. O servidor valida o JWT no handshake e recusa a ligação se o token for inválido. Por isso, visitantes sem conta não recebem atualizações ao vivo.
+- **Ligação:** `io({ auth: { token } })`. O servidor valida o JWT no handshake e recusa a ligação se o token for inválido (o cliente recebe `connect_error` com a mensagem). Por isso, visitantes sem conta não recebem atualizações ao vivo.
+- **Voltar a ligar:** o Socket.IO não reenvia o que foi emitido enquanto o cliente esteve desligado. Quando a ligação volta (`connect`), o frontend deve pedir o feed outra vez.
 - **Sala `user:ID`:** o servidor junta cada socket à sala do seu utilizador assim que liga.
-- **Sala `event:ID`:** ao abrir a página de um evento, o cliente emite `event:join` com o id do evento; ao sair, emite `event:leave`.
+- **Sala `event:ID`** (por implementar, com os comentários): ao abrir a página de um evento, o cliente emite `event:join` com o id do evento; ao sair, emite `event:leave`.
 
 | Evento (servidor → cliente) | Sala | Origem | Dados |
 |---|---|---|---|
-| `event:new` | `user:ID` de cada seguidor | `POST /events` | `event`, no formato de `GET /events` |
-| `notification:new` | `user:ID` do destinatário | cada notificação criada | `notification` |
+| `event:new` | `user:ID` de cada seguidor | `POST /events` | `event`, no formato de `GET /events`. **Já implementado** |
+| `notification:new` | `user:ID` do destinatário | cada notificação criada | `notification`. **Já implementado** |
 | `comment:new` | `event:ID` | `POST /events/:id/comments` | `comment` com `autor` preenchido |
 | `comment:deleted` | `event:ID` | `DELETE /comments/:id` | `{ _id, evento }`, para o comentário sair do ecrã de quem está a ver |
 
@@ -299,7 +300,7 @@ Quando chega um `notification:new` do tipo `evento_alterado` ou `evento_cancelad
 
 ## Diferenças face aos cartões do Trello
 
-Os cartões foram escritos antes desta tabela. Onde os verbos não coincidem, vale o que está aqui:
+Os cartões foram escritos antes desta tabela. Onde não coincidem, vale o que está aqui:
 
 | No cartão | Aqui | Porquê |
 |---|---|---|
@@ -307,3 +308,4 @@ Os cartões foram escritos antes desta tabela. Onde os verbos não coincidem, va
 | `PUT /events/:id` e `PUT /organizations/:id` | `PATCH` | envia-se só o que muda; um `PUT` substituía o documento inteiro |
 | `PATCH /events/:id/cancel` | `POST /events/:id/cancel` | cancelar é uma ação com regras próprias, não uma edição |
 | `POST /organizations/:id/follow` | `PUT` | repetir o pedido não muda nada (idempotente) |
+| feed ordenado por data | ordenado por publicação | um `event:new` entra no topo; a ordem por data é a da agenda (`GET /events`) |

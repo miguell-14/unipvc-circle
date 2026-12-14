@@ -1,9 +1,12 @@
-// Cria (ou atualiza) as contas base: um admin e uma conta de demonstração por
-// papel. Uso, dentro de server/:  npm run seed
+// Preenche a base com contas, organizações e eventos de demonstração.
+// Uso, dentro de server/:  npm run seed
 //
 // As credenciais vêm do .env (ADMIN_EMAIL, ADMIN_PASSWORD, DEMO_PASSWORD) e
-// nunca ficam no código. Pode correr-se várias vezes: se a conta já existir,
-// atualiza o nome, o papel e a palavra-passe em vez de criar outra.
+// nunca ficam no código. Os dados fictícios estão em seed-data.js.
+//
+// Pode correr-se várias vezes: o que já existe é atualizado em vez de
+// duplicado. As datas dos eventos contam a partir do dia de hoje, por isso
+// convém corrê-lo antes de cada sessão de testes.
 // Atenção: usa a base do MONGODB_URI, que é a mesma do site público.
 require('dotenv').config();
 
@@ -11,18 +14,42 @@ require('dotenv').config();
 require('node:dns').setServers(['1.1.1.1', '8.8.8.8']);
 
 const mongoose = require('mongoose');
-const { User } = require('../src/models');
+const { User, Organization, Event, Follow, Attendance } = require('../src/models');
 const { validatePassword, hashPassword } = require('../src/utils/password');
+const dados = require('./seed-data');
 
 const { MONGODB_URI, ADMIN_EMAIL, ADMIN_PASSWORD, DEMO_PASSWORD } = process.env;
 
-// Os emails de demonstração usam o domínio .test, reservado para testes:
-// nunca pertence a ninguém.
-const contas = [
-  { nome: 'Administração UNIPVC Circle', email: ADMIN_EMAIL, papel: 'admin', password: ADMIN_PASSWORD },
-  { nome: 'Estudante Demo', email: 'estudante@demo.test', papel: 'estudante', password: DEMO_PASSWORD },
-  { nome: 'Organização Demo', email: 'organizacao@demo.test', papel: 'organizacao', password: DEMO_PASSWORD },
-];
+const HORA = 60 * 60 * 1000; // em milissegundos
+
+// Procura um documento pelo "filtro" e atualiza-o; se não existir, cria-o.
+// Usa save() e não um update, para correrem todas as validações do modelo.
+async function guarda(Modelo, filtro, campos) {
+  const doc = (await Modelo.findOne(filtro)) || new Modelo(filtro);
+  const novo = doc.isNew;
+  doc.set(campos);
+  await doc.save();
+  console.log(`${novo ? 'criado    ' : 'atualizado'} ${Modelo.modelName.padEnd(12)} ${doc.titulo || doc.email || doc.nome}`);
+  return doc;
+}
+
+async function guardaConta({ nome, email }, papel, password) {
+  const filtro = { email: email.trim().toLowerCase() };
+  return guarda(User, filtro, { nome, papel, passwordHash: await hashPassword(password) });
+}
+
+// A hora é a do computador onde o seed corre.
+function calculaInicio({ agora, dia, hora }) {
+  const inicio = new Date();
+  if (agora) {
+    inicio.setHours(inicio.getHours() - 1, 0, 0, 0); // começou na hora anterior
+  } else {
+    const [horas, minutos] = hora.split(':').map(Number);
+    inicio.setDate(inicio.getDate() + dia);
+    inicio.setHours(horas, minutos, 0, 0);
+  }
+  return inicio;
+}
 
 async function main() {
   const faltam = ['MONGODB_URI', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'DEMO_PASSWORD'].filter((n) => !process.env[n]);
@@ -35,15 +62,49 @@ async function main() {
   }
 
   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
+  console.log(`A preencher a base "${mongoose.connection.name}"\n`);
 
-  for (const conta of contas) {
-    let user = await User.findOne({ email: conta.email.trim().toLowerCase() });
-    const nova = user === null;
-    if (nova) user = new User({ email: conta.email });
-    user.set({ nome: conta.nome, papel: conta.papel, passwordHash: await hashPassword(conta.password) });
-    await user.save(); // corre todas as validações do modelo
-    console.log(`${nova ? 'criada    ' : 'atualizada'} ${user.email} (${user.papel})`);
+  await guardaConta({ nome: 'Administração UNIPVC Circle', email: ADMIN_EMAIL }, 'admin', ADMIN_PASSWORD);
+
+  // Guardamos os documentos pelo email, nome ou título, para os ligar entre si.
+  const estudantes = {};
+  for (const conta of dados.estudantes) {
+    estudantes[conta.email] = await guardaConta(conta, 'estudante', DEMO_PASSWORD);
   }
+
+  const organizacoes = {};
+  for (const { conta, nome, tipo, descricao } of dados.organizacoes) {
+    const dono = await guardaConta(conta, 'organizacao', DEMO_PASSWORD);
+    organizacoes[nome] = await guarda(Organization, { dono: dono._id }, {
+      nome, tipo, descricao, estadoValidacao: 'validada',
+    });
+  }
+
+  const eventos = {};
+  for (const e of dados.eventos) {
+    const inicio = calculaInicio(e);
+    eventos[e.titulo] = await guarda(Event, { organizacao: organizacoes[e.organizacao]._id, titulo: e.titulo }, {
+      categoria: e.categoria,
+      descricao: e.descricao,
+      inicio,
+      fim: new Date(inicio.getTime() + e.duracao * HORA),
+      local: e.local,
+      imagem: e.imagem,
+      // Repõe também o estado, caso alguém o tenha cancelado numa demonstração.
+      estado: e.motivoCancelamento ? 'cancelado' : 'ativo',
+      motivoCancelamento: e.motivoCancelamento,
+    });
+  }
+
+  for (const { email, organizacao } of dados.seguidas) {
+    const follow = { utilizador: estudantes[email]._id, organizacao: organizacoes[organizacao]._id };
+    await Follow.updateOne(follow, {}, { upsert: true });
+  }
+  for (const { email, evento, tipo } of dados.marcacoes) {
+    const marca = { utilizador: estudantes[email]._id, evento: eventos[evento]._id };
+    await Attendance.updateOne(marca, { tipo }, { upsert: true });
+  }
+  console.log('\nPronto. As contas de demonstração usam o DEMO_PASSWORD do .env.');
 }
 
 main()

@@ -44,6 +44,8 @@ app.get('/api/v1/health', (req, res) => {
 app.use('/api/v1/auth', require('./routes/auth'));
 app.use('/api/v1/users', require('./routes/users'));
 app.use('/api/v1/organizations', require('./routes/organizations'));
+app.use('/api/v1/events', require('./routes/events'));
+app.use('/api/v1/feed', require('./routes/feed'));
 
 // Qualquer outro caminho /api responde 404 em JSON
 app.use('/api', notFound);

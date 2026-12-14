@@ -1,6 +1,8 @@
 const express = require('express');
-const { User, Organization, Follow } = require('../models');
+const { User, Organization, Event, Follow, Attendance } = require('../models');
 const { requireAuth, requireRole } = require('../middleware/auth');
+const { formatEvents } = require('../services/events');
+const { readOption } = require('../utils/query');
 const asyncHandler = require('../utils/asyncHandler');
 
 const router = express.Router();
@@ -30,6 +32,24 @@ router.get(
   asyncHandler(async (req, res) => {
     const ids = await Follow.distinct('organizacao', { utilizador: req.user.id });
     res.json(await Organization.find({ _id: { $in: ids } }).collation({ locale: 'pt' }).sort({ nome: 1 }));
+  })
+);
+
+// GET /api/v1/users/me/attendances?tipo=
+// "A minha agenda": os eventos marcados que ainda não terminaram, por data.
+router.get(
+  '/me/attendances',
+  requireAuth,
+  requireRole('estudante'),
+  asyncHandler(async (req, res) => {
+    const filtro = { utilizador: req.user.id };
+    const tipo = readOption(req.query, 'tipo', Attendance.schema.path('tipo').enumValues);
+    if (tipo) filtro.tipo = tipo;
+
+    const ids = await Attendance.distinct('evento', filtro);
+    const eventos = await Event.find({ _id: { $in: ids }, fim: { $gt: new Date() } }).sort({ inicio: 1 });
+    const formatados = await formatEvents(eventos, req.user);
+    res.json(formatados.map((evento) => ({ tipo: evento.minhaPresenca, evento })));
   })
 );
 
