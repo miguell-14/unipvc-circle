@@ -1,31 +1,49 @@
 # UNIPVC Circle
 
-Aplicação web para estudantes, núcleos e associação de estudantes da UNIPVC descobrirem e partilharem eventos, com avisos e comentários em tempo real. Projeto de grupo de Sistemas de Informação em Rede 2026/27.
+Aplicação web para os estudantes da UNIPVC descobrirem os eventos dos núcleos e da associação de estudantes, num só sítio e em tempo real. Projeto de grupo de Sistemas de Informação em Rede 2026/27 (ESTG), de Miguel Miranda, João Gomes e Jorge Costa.
 
-**URL público:** https://unipvc-circle.onrender.com
+**URL público:** https://unipvc-circle.onrender.com (plano gratuito: depois de 15 minutos sem visitas, a primeira página pode demorar até um minuto a abrir)
+
+## O que já faz
+
+- **Estudante:** segue organizações, recebe os eventos novos no feed sem recarregar, filtra a agenda por dia e categoria, marca "Vou" ou "Tenho interesse" e comenta os eventos ao vivo.
+- **Organização:** pede a validação e, depois de validada, publica, edita e cancela eventos. Responde às perguntas nos comentários e pode apagá-los. Quem marcou um evento é avisado, se tiver a app aberta, quando a hora ou o local mudam ou quando é cancelado.
+- **Administrador:** valida ou rejeita as organizações.
+- **Visitante:** vê a agenda, os eventos, os comentários e as organizações sem criar conta.
+
+**Por fazer:** avisos escritos pela organização e lista de notificações.
+
+## Tecnologias
+
+| Parte | Tecnologia |
+|---|---|
+| Frontend | React, Vite, React Router |
+| Backend | Node.js, Express |
+| Base de dados | MongoDB Atlas, com Mongoose |
+| Tempo real | Socket.IO |
+| Autenticação | JWT e bcrypt |
+| Deploy | Render |
 
 ## Estrutura
 
 - `server/`: Express, Mongoose e Socket.IO (API em `/api/v1`). Dentro de `server/src/`:
   - `index.js`: arranca o servidor e liga as rotas;
-  - `routes/`: um ficheiro por recurso (contas, organizações, eventos, feed);
+  - `routes/`: um ficheiro por recurso (contas, organizações, eventos, feed, comentários);
   - `middleware/`: sessão, papéis, organização de quem publica e tratamento de erros;
   - `services/`: o que várias rotas partilham (formato dos eventos e notificações);
   - `realtime.js`: ligação e salas do Socket.IO;
   - `models/`: esquemas do Mongoose;
   - `utils/`: funções pequenas de apoio.
+- `server/scripts/`: dados de demonstração e testes.
 - `client/`: frontend em React + Vite. O `npm run build` cria `client/dist`, que o Express serve, por isso o URL é um só. Dentro de `client/src/`:
   - `App.jsx`: que ecrã aparece em cada endereço e quem o pode ver;
   - `pages/`: um ficheiro por ecrã;
-  - `components/`: peças usadas em vários ecrãs (cartão de evento, campos, navegação);
+  - `components/`: peças usadas em vários ecrãs (cartão de evento, comentários, campos, navegação);
   - `api.js`: pedidos à API, com o token e os erros;
   - `session.jsx`, `realtime.jsx`, `toast.jsx`: sessão, Socket.IO e avisos no topo do ecrã;
   - `hooks.js`: carregar dados, relógio e formulários;
   - `format.js`: datas e nomes das categorias;
   - `styles/`: cores e medidas em `tokens.css`, o resto em `app.css`.
-- `docs/api.md`: tabela de rotas da API v1.
-- `docs/modelo-dados.md`: modelo de dados (diagrama Mermaid, relações e índices).
-- `DECISIONS.md`: decisões do grupo e porquê.
 
 ## Ecrãs
 
@@ -34,7 +52,7 @@ Aplicação web para estudantes, núcleos e associação de estudantes da UNIPVC
 | `/entrar`, `/registar` | visitantes | login e criação de conta (estudante ou organização) |
 | `/` | todos | o ecrã inicial de cada papel: feed, organização ou validação |
 | `/agenda` | todos, mesmo sem conta | eventos por dia, com filtros (`?categoria=festas&dia=2026-12-17`) |
-| `/evento/:id` | todos, mesmo sem conta | detalhe, "Vou" e "Tenho interesse"; a organização dona edita e cancela |
+| `/evento/:id` | todos, mesmo sem conta | detalhe, "Vou", "Tenho interesse" e comentários ao vivo; a organização dona edita e cancela |
 | `/organizacoes`, `/organizacao/:id` | todos, mesmo sem conta | lista, página e botão de seguir |
 | `/perfil` | com sessão | eventos marcados e terminar sessão |
 | `/gerir`, `/gerir/dados`, `/gerir/evento/...` | organização | estado da validação, dados e eventos |
@@ -59,8 +77,8 @@ Iniciar sessão com `estudante@demo.test` e o `DEMO_PASSWORD` do `.env`.
 
 Outros comandos (dentro de `server/`):
 
-- `npm run seed`: cria ou atualiza a conta de admin, dois estudantes, quatro organizações fictícias e 15 eventos (passados, a decorrer e futuros). As datas contam a partir do dia de hoje, por isso convém corrê-lo antes de cada sessão de testes. Usa a base do `MONGODB_URI`, que é a mesma do site público.
-- `npm run test:api`: testa organizações, eventos, seguir, "Vou", feed e tempo real. Arranca o seu próprio servidor e usa uma base à parte, que apaga no fim, por isso não precisa de mais nada a correr nem mexe no site público.
+- `npm run seed`: cria ou atualiza a conta de admin, dois estudantes, quatro organizações fictícias, 15 eventos (passados, a decorrer e futuros) e alguns comentários. As datas contam a partir do dia de hoje, por isso convém corrê-lo antes de cada sessão de testes. Usa a base do `MONGODB_URI`, que é a mesma do site público.
+- `npm run test:api`: testa organizações, eventos, seguir, "Vou", feed, comentários e tempo real. Arranca o seu próprio servidor e usa uma base à parte, que apaga no fim, por isso não precisa de mais nada a correr nem mexe no site público.
 - `npm run test:socket [url]`: testa a ligação em tempo real, com e sem sessão iniciada (com o servidor a correr).
 - `npm run test:auth [url]`: testa o registo, o login, o 401 e o 403 (com o servidor a correr). Cada execução cria uma conta de teste `teste-...@teste.test`.
 
@@ -91,9 +109,79 @@ Só os nomes; os valores ficam no `.env` local e no painel do serviço de deploy
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Conta de admin criada pelo `npm run seed`. Só no `.env` local |
 | `DEMO_PASSWORD` | Palavra-passe das contas de demonstração criadas pelo seed. Só no `.env` local. Tem de ser igual para todos os elementos do grupo: a base é a mesma, e cada `npm run seed` volta a gravar esta palavra-passe |
 
+## API
+
+Todos os caminhos começam por `/api/v1` e trocam JSON. A sessão vai no cabeçalho `Authorization: Bearer <token>`, com o token devolvido pelo registo ou pelo login (válido 7 dias).
+
+| Verbo | Caminho | Quem pode | O que faz |
+|---|---|---|---|
+| POST | `/auth/register` | todos | cria uma conta de estudante ou de organização |
+| POST | `/auth/login` | todos | inicia sessão |
+| GET | `/users/me` | com sessão | dados da própria conta |
+| GET | `/users/me/follows` | estudante | organizações que segue |
+| GET | `/users/me/attendances` | estudante | eventos que marcou e ainda não terminaram |
+| GET | `/organizations` | todos | organizações validadas (filtro `tipo`); o admin também filtra por `estado` |
+| GET | `/organizations/mine` | organização | a própria organização |
+| GET | `/organizations/:id` | todos | uma organização, com o número de seguidores |
+| POST | `/organizations` | organização | cria a organização, que fica à espera de validação |
+| PATCH | `/organizations/:id` | organização dona | muda os dados |
+| PATCH | `/organizations/:id/validation` | admin | valida ou rejeita |
+| PUT, DELETE | `/organizations/:id/follow` | estudante | segue ou deixa de seguir |
+| GET | `/feed` | estudante | eventos das organizações que segue, do mais recente para o mais antigo |
+| GET | `/events` | todos | agenda (filtros `categoria`, `organizacao`, `estado`, `desde`, `ate`, `pagina`, `limite`) |
+| GET | `/events/:id` | todos | um evento, com as contagens |
+| POST | `/events` | organização validada | publica um evento e avisa os seguidores |
+| PATCH | `/events/:id` | organização dona | muda os dados; se mudar a hora ou o local, avisa quem o marcou |
+| POST | `/events/:id/cancel` | organização dona | cancela, com o motivo, e avisa |
+| PUT, DELETE | `/events/:id/attendance` | estudante | marca ou desmarca "Vou" ou "Tenho interesse" |
+| GET | `/events/:id/comments` | todos | comentários, 20 de cada vez (`antes` pede os anteriores) |
+| POST | `/events/:id/comments` | com sessão | comenta |
+| DELETE | `/comments/:id` | autor, organização do evento ou admin | apaga um comentário |
+| GET | `/health` | todos | estado do servidor e da ligação à base de dados |
+
+Os erros têm todos o mesmo formato, `{ "erro": "...", "detalhes": { "campo": "..." } }`, com um destes códigos: 400 (dados inválidos), 401 (sem sessão), 403 (sem permissão), 404 (não existe) ou 409 (conflito, por exemplo um email repetido ou um evento já cancelado).
+
+### Tempo real
+
+A ligação Socket.IO usa o mesmo token e é recusada sem ele. Cada utilizador está na sala `user:ID`. Quem abre a página de um evento entra na sala `event:ID` e sai quando a fecha.
+
+| Evento | Quem recebe | Quando |
+|---|---|---|
+| `event:new` | os seguidores da organização | é publicado um evento |
+| `notification:new` | o destinatário | um evento é publicado, alterado ou cancelado, ou há resposta à validação |
+| `comment:new`, `comment:deleted` | quem tem a página do evento aberta | alguém comenta ou apaga um comentário |
+
+## Modelo de dados
+
+```mermaid
+erDiagram
+    User ||--o| Organization : "é dono de"
+    User ||--o{ Follow : "segue"
+    Organization ||--o{ Follow : "é seguida"
+    Organization ||--o{ Event : "publica"
+    User ||--o{ Attendance : "marca"
+    Event ||--o{ Attendance : "recebe"
+    User ||--o{ Comment : "escreve"
+    Event ||--o{ Comment : "tem"
+    Organization ||--o{ Announcement : "publica"
+    Event |o--o{ Announcement : "pode ter"
+    User ||--o{ Notification : "recebe"
+```
+
+| Modelo | O que guarda |
+|---|---|
+| `User` | nome, email, hash da palavra-passe e papel (`estudante`, `organizacao` ou `admin`) |
+| `Organization` | nome, descrição, tipo, logótipo, estado da validação e a conta que a gere (uma organização por conta) |
+| `Event` | título, descrição, categoria, início, fim, local, imagem, organização e estado (`ativo` ou `cancelado`, com o motivo) |
+| `Follow` | que estudante segue que organização (um índice único impede repetidos) |
+| `Attendance` | o "Vou" ou o "Tenho interesse" de um estudante num evento (só um por evento) |
+| `Comment` | evento, autor e texto |
+| `Announcement` | aviso de uma organização, geral ou sobre um evento |
+| `Notification` | destinatário, tipo, texto, o documento a que se refere e se já foi lida |
+
 ## Deploy
 
-Render (Web Service), a partir da raiz do repositório:
+Render (Web Service), a partir da raiz do repositório. Cada merge na `main` faz um deploy novo.
 
 - Build command: `cd client && npm install && npm run build && cd ../server && npm install`
 - Start command: `cd server && npm start`

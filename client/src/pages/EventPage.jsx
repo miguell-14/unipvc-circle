@@ -8,20 +8,27 @@ import { useSession } from '../session.jsx';
 import { useToast } from '../toast.jsx';
 import AttendanceButtons from '../components/AttendanceButtons.jsx';
 import CancelEventDialog from '../components/CancelEventDialog.jsx';
+import Comments from '../components/Comments.jsx';
 import { EventImage, EventTags } from '../components/EventCard.jsx';
 import OrgAvatar from '../components/OrgAvatar.jsx';
 import PageHeader, { BackButton } from '../components/PageHeader.jsx';
 import { ErrorMessage, Loading } from '../components/States.jsx';
 
+// "1 comentário", "5 comentários" ou "20+ comentários", se ainda houver mais.
+function CommentCount({ comentarios, temMais }) {
+  const total = comentarios.length;
+  return <><strong>{total}{temMais && '+'}</strong> {total === 1 ? 'comentário' : 'comentários'}</>;
+}
+
 export default function EventPage() {
   const { id } = useParams();
   const { user } = useSession();
   const { dados: evento, erro, recarregar, setDados } = useLoad(`/events/${id}`);
+  const comentarios = useLoad(`/events/${id}/comments`);
   const agora = useNow();
   const mostrar = useToast();
   const dialogo = useRef(null);
-  // Só para as contas de organização: serve para saber se este evento é delas.
-  const { dados: minhaOrg } = useLoad(user?.papel === 'organizacao' ? '/organizations/mine' : null);
+  const seccaoComentarios = useRef(null);
 
   // Se este evento mudar ou for cancelado enquanto está aberto, atualiza-o.
   useSocketEvent('notification:new', ({ referencia }) => {
@@ -40,7 +47,7 @@ export default function EventPage() {
   const { vou, interesse } = evento.contagens;
   const estado = eventState(evento, agora);
   const aberto = estado === 'futuro' || estado === 'decorrer';
-  const meu = minhaOrg?._id === evento.organizacao._id;
+  const meu = evento.organizacao.dono === user?._id;
 
   return (
     <article className="detalhe">
@@ -81,6 +88,11 @@ export default function EventPage() {
         <p className="contagens">
           <span><strong>{vou}</strong> {vou === 1 ? 'vai' : 'vão'}</span>
           <span><strong>{interesse}</strong> com interesse</span>
+          {comentarios.dados && (
+            <button type="button" onClick={() => seccaoComentarios.current.scrollIntoView()}>
+              <CommentCount {...comentarios.dados} />
+            </button>
+          )}
         </p>
       </div>
 
@@ -99,6 +111,8 @@ export default function EventPage() {
           }} />
         </>
       )}
+
+      <Comments ref={seccaoComentarios} evento={evento} comentarios={comentarios} agora={agora} />
     </article>
   );
 }

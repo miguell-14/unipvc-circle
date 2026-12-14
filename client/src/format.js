@@ -1,5 +1,5 @@
-// Rótulos e datas a mostrar. A API guarda os valores sem acentos (ver
-// docs/modelo-dados.md); os nomes bonitos ficam só aqui.
+// Rótulos e datas a mostrar. A API guarda os valores sem acentos e em minúsculas
+// ("academico"); os nomes bonitos ficam só aqui.
 export const CATEGORIAS = {
   festas: 'Festas',
   desporto: 'Desporto',
@@ -12,6 +12,11 @@ const diaLongo = new Intl.DateTimeFormat('pt-PT', { weekday: 'long', day: 'numer
 const diaSemana = new Intl.DateTimeFormat('pt-PT', { weekday: 'short' });
 const mes = new Intl.DateTimeFormat('pt-PT', { month: 'short' });
 const hora = new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', minute: '2-digit' });
+const diaMes = new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long' });
+const haQuanto = new Intl.RelativeTimeFormat('pt-PT', { numeric: 'auto', style: 'short' });
+
+const MINUTO = 60 * 1000;
+const DIA = 24 * 60 * MINUTO;
 
 // Meia-noite do dia de "data", mais "dias" dias.
 export function startOfDay(data, dias = 0) {
@@ -35,13 +40,26 @@ export const formatMonth = (data) => mes.format(new Date(data)).replace('.', '')
 
 // Um evento que dura mais de 24 horas, como uma semana académica. Uma festa que
 // passa da meia-noite não conta.
-export const isMultiDay = ({ inicio, fim }) => new Date(fim) - new Date(inicio) > 24 * 60 * 60 * 1000;
+export const isMultiDay = ({ inicio, fim }) => new Date(fim) - new Date(inicio) > DIA;
 
 // "21:00 – 00:30". Se durar vários dias, mostra também o dia em que acaba.
 export function formatHours(evento) {
   const inicio = hora.format(new Date(evento.inicio));
   const fim = hora.format(new Date(evento.fim));
   return isMultiDay(evento) ? `${inicio} – ${formatDay(evento.fim)}, ${fim}` : `${inicio} – ${fim}`;
+}
+
+// Há quanto tempo foi: "agora", "há 5 min", "há 3 h", "ontem", "há 4 dias" e, ao
+// fim de uma semana, "14 de dezembro".
+export function formatAgo(data, agora = new Date()) {
+  const minutos = Math.floor((agora - new Date(data)) / MINUTO);
+  if (minutos < 1) return 'agora';
+  if (minutos < 60) return haQuanto.format(-minutos, 'minute');
+  if (minutos < 24 * 60) return haQuanto.format(-Math.floor(minutos / 60), 'hour');
+  // A partir daqui conta o calendário, e não as horas que passaram: 30 horas
+  // antes das 5 da manhã já foi anteontem.
+  const dias = Math.round((startOfDay(agora) - startOfDay(data)) / DIA);
+  return dias < 7 ? haQuanto.format(-dias, 'day') : diaMes.format(new Date(data));
 }
 
 // Em que ponto está o evento: 'cancelado', 'terminado', 'decorrer' ou 'futuro'.
@@ -61,6 +79,10 @@ export function toInputDate(data) {
 }
 export const fromInputDate = (texto) => (texto ? new Date(texto).toISOString() : null);
 
-// Iniciais para quem não tem logótipo: "Núcleo Byte" -> "NB"
-export const initials = (nome) =>
-  nome.split(' ').filter((p) => p.length > 2).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+// Iniciais para quem não tem imagem: "Núcleo Byte" -> "NB". Salta as palavras
+// curtas ("de", "da"), a não ser que o nome só tenha dessas ("Zé").
+export function initials(nome) {
+  const palavras = nome.split(' ');
+  const compridas = palavras.filter((p) => p.length > 2);
+  return (compridas.length > 0 ? compridas : palavras).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+}

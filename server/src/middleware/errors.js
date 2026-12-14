@@ -25,7 +25,7 @@ function notFound(req, res) {
   res.status(404).json({ erro: 'Rota não encontrada.' });
 }
 
-// Tratamento central dos erros, com o formato combinado em docs/api.md:
+// Tratamento central dos erros, para terem todos o mesmo formato:
 // { erro, detalhes? }. As rotas não precisam de try/catch: o asyncHandler
 // passa o erro para aqui. O Express sabe que isto trata erros porque a
 // função tem 4 parâmetros, por isso o "next" tem de ficar mesmo sem uso.

@@ -10,11 +10,11 @@
 // Atenção: usa a base do MONGODB_URI, que é a mesma do site público.
 require('dotenv').config();
 
-// O mesmo problema de DNS do src/index.js (ver DECISIONS.md).
+// O mesmo problema de DNS que está explicado no topo do src/index.js.
 require('node:dns').setServers(['1.1.1.1', '8.8.8.8']);
 
 const mongoose = require('mongoose');
-const { User, Organization, Event, Follow, Attendance } = require('../src/models');
+const { User, Organization, Event, Follow, Attendance, Comment } = require('../src/models');
 const { validatePassword, hashPassword } = require('../src/utils/password');
 const dados = require('./seed-data');
 
@@ -67,15 +67,15 @@ async function main() {
   await guardaConta({ nome: 'Administração UNIPVC Circle', email: ADMIN_EMAIL }, 'admin', ADMIN_PASSWORD);
 
   // Guardamos os documentos pelo email, nome ou título, para os ligar entre si.
-  const estudantes = {};
+  const contas = {};
   for (const conta of dados.estudantes) {
-    estudantes[conta.email] = await guardaConta(conta, 'estudante', DEMO_PASSWORD);
+    contas[conta.email] = await guardaConta(conta, 'estudante', DEMO_PASSWORD);
   }
 
   const organizacoes = {};
   for (const { conta, nome, tipo, descricao } of dados.organizacoes) {
-    const dono = await guardaConta(conta, 'organizacao', DEMO_PASSWORD);
-    organizacoes[nome] = await guarda(Organization, { dono: dono._id }, {
+    contas[conta.email] = await guardaConta(conta, 'organizacao', DEMO_PASSWORD);
+    organizacoes[nome] = await guarda(Organization, { dono: contas[conta.email]._id }, {
       nome, tipo, descricao, estadoValidacao: 'validada',
     });
   }
@@ -97,12 +97,17 @@ async function main() {
   }
 
   for (const { email, organizacao } of dados.seguidas) {
-    const follow = { utilizador: estudantes[email]._id, organizacao: organizacoes[organizacao]._id };
+    const follow = { utilizador: contas[email]._id, organizacao: organizacoes[organizacao]._id };
     await Follow.updateOne(follow, {}, { upsert: true });
   }
   for (const { email, evento, tipo } of dados.marcacoes) {
-    const marca = { utilizador: estudantes[email]._id, evento: eventos[evento]._id };
+    const marca = { utilizador: contas[email]._id, evento: eventos[evento]._id };
     await Attendance.updateOne(marca, { tipo }, { upsert: true });
+  }
+  // Um de cada vez: a ordem na página do evento é a ordem de criação.
+  for (const { email, evento, texto } of dados.comentarios) {
+    const comentario = { evento: eventos[evento]._id, autor: contas[email]._id, texto };
+    await Comment.updateOne(comentario, {}, { upsert: true });
   }
   console.log('\nPronto. As contas de demonstração usam o DEMO_PASSWORD do .env.');
 }

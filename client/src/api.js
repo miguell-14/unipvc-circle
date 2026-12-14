@@ -35,6 +35,9 @@ export async function api(caminho, { metodo = 'GET', corpo } = {}) {
     throw new ApiError(0, { erro: 'Sem ligação ao servidor. Confirma a tua internet e tenta outra vez.' });
   }
 
+  // 204: correu bem e não há nada para ler (por exemplo, ao apagar).
+  if (res.status === 204) return null;
+
   // Se o servidor estiver em baixo, o Render responde com uma página HTML.
   const json = await res.json().catch(() => ({ erro: 'O servidor não está a responder. Tenta daqui a pouco.' }));
   if (!res.ok) {
