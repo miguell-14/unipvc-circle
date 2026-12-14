@@ -39,3 +39,23 @@ export function useSocketEvent(nome, fn) {
     return () => socket.off(nome, receber);
   }, [socket, nome]);
 }
+
+// Enquanto a página de um evento está aberta, entra na sala dele no servidor,
+// para receber os comentários ao vivo. "aoEntrar" corre de cada vez que entra.
+export function useEventRoom(id, aoEntrar) {
+  const socket = useContext(SocketContext);
+  const entrou = useEffectEvent(aoEntrar);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const entrar = () => socket.emit('event:join', id, () => entrou());
+    // O servidor esquece as salas quando a ligação cai, por isso é preciso
+    // voltar a entrar de cada vez que ela volta.
+    socket.on('connect', entrar);
+    if (socket.connected) entrar();
+    return () => {
+      socket.off('connect', entrar);
+      socket.emit('event:leave', id);
+    };
+  }, [socket, id]);
+}
