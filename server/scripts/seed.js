@@ -10,7 +10,7 @@
 // Atenção: usa a base do MONGODB_URI, que é a mesma do site público.
 require('dotenv').config();
 
-// O mesmo problema de DNS do src/index.js (ver DECISIONS.md).
+// O mesmo problema de DNS que está explicado no topo do src/index.js.
 require('node:dns').setServers(['1.1.1.1', '8.8.8.8']);
 
 const mongoose = require('mongoose');

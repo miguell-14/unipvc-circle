@@ -1,5 +1,5 @@
-// Rótulos e datas a mostrar. A API guarda os valores sem acentos (ver
-// docs/modelo-dados.md); os nomes bonitos ficam só aqui.
+// Rótulos e datas a mostrar. A API guarda os valores sem acentos e em minúsculas
+// ("academico"); os nomes bonitos ficam só aqui.
 export const CATEGORIAS = {
   festas: 'Festas',
   desporto: 'Desporto',

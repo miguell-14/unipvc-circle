@@ -8,7 +8,7 @@ async function findEvent(id) {
   return evento;
 }
 
-// Passa uma lista de eventos para o formato da API (o "event" de docs/api.md):
+// Passa uma lista de eventos para o formato que a API devolve em todo o lado:
 // com a organização preenchida, as contagens e a marcação de quem fez o pedido.
 // "user" é o req.user; nas rotas públicas pode não existir.
 async function formatEvents(eventos, user) {
