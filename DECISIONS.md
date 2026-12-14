@@ -75,6 +75,16 @@ Antes de implementar as rotas, comparámos `docs/api.md` com os cartões das sem
 - **`npm run test:api` usa uma base à parte** (`unipvc-circle-teste`) e apaga-a no fim. A base do `.env` é a do site público, e um evento de teste ficava lá visível para sempre, porque não há `DELETE`.
 - **Seed com organizações inventadas e datas relativas:** há sempre eventos passados, a decorrer e futuros, seja qual for o dia em que se corre.
 
+## Comentários (14 dez 2026)
+
+- **Uma sala por evento** (`event:ID`): só recebe os comentários quem tem a página desse evento aberta. Quem lá está sem sessão iniciada lê os comentários, mas não os recebe ao vivo, porque a ligação Socket.IO exige sessão.
+- **A lista pede-se outra vez ao entrar na sala.** O Socket.IO só entrega o que é enviado depois de entrar. Sem este segundo pedido, perdia-se um comentário que chegasse entre o primeiro pedido e a entrada, ou enquanto o telemóvel esteve sem rede.
+- **Os ids que chegam pelo socket são verificados.** As rotas têm o `errorHandler`, mas um erro dentro de um `socket.on` para o servidor inteiro. Confirmámos num teste: sem a verificação, um `event:join` com um objeto em vez de texto deitava o servidor abaixo.
+- **Qualquer conta pode comentar,** incluindo a da organização. Quando é a organização do evento a responder, aparece o nome dela e a etiqueta "Organização", para se distinguir a resposta oficial.
+- **Apagam o autor, a organização do evento e o admin.** É a moderação possível sem criar um sistema de denúncias. Não há edição: apaga-se e escreve-se outra vez.
+- **Nos eventos cancelados e terminados continua a poder comentar-se,** porque é aí que se pergunta pela nova data.
+- **Disposição:** no topo da página, a barra de baixo tem o "Vou"; ao descer para os comentários, a caixa de texto toma o lugar dela. Assim os dois botões estão sempre onde o polegar chega.
+
 ## Layout
 
 - Aplicação web com layout vertical, pensado para telemóvel (360 px), nas duas zonas (estudante e organização). No computador aparece numa coluna central.

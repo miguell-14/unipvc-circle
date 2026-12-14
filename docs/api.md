@@ -116,7 +116,7 @@ Todos os erros têm o mesmo formato:
 | PATCH | `/events/:id` | `organizacao` (dona) | Qualquer parte de `{ titulo, descricao, categoria, inicio, fim, local, imagem }` | 200 `event`. Se mudar `inicio`, `fim` ou `local`, notifica quem marcou "Vou" ou "Tenho interesse" (`evento_alterado`). 409 se o evento estiver cancelado ou já tiver terminado. **Já implementada** |
 | POST | `/events/:id/cancel` | `organizacao` (dona) | `{ motivoCancelamento }` | 200 `event` com `estado: "cancelado"`. Notifica os seguidores da organização e quem marcou "Vou" ou "Tenho interesse" (`evento_cancelado`). 409 se já estava cancelado ou já terminou. **Já implementada** |
 
-- Em todas as respostas, `event` traz `organizacao` preenchida (`nome`, `tipo`, `logotipo`), `contagens: { vou, interesse }` e `minhaPresenca` (`vou`, `interesse` ou `null`; sempre `null` sem token).
+- Em todas as respostas, `event` traz `organizacao` preenchida (`nome`, `tipo`, `logotipo`, `dono`), `contagens: { vou, interesse }` e `minhaPresenca` (`vou`, `interesse` ou `null`; sempre `null` sem token). `dono` é só o id da conta: é com ele que o frontend sabe se o evento é de quem o está a ver.
 - **Filtros:** `categoria` aceita `festas`, `desporto`, `cultura` ou `academico`. `estado` aceita `ativo` ou `cancelado`; sem `estado`, vêm os dois (o frontend mostra os cancelados com o motivo).
 - **Datas:** um evento entra na lista se decorrer em algum momento entre `desde` e `ate`, e não só se começar nesse intervalo. Assim, uma festa das 23h às 5h não desaparece da agenda à meia-noite.
   - Um dia da agenda: `desde` é a meia-noite desse dia e `ate` a do dia seguinte.
@@ -153,12 +153,15 @@ Todos os erros têm o mesmo formato:
 
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
-| GET | `/events/:id/comments` | público | Query opcional: `limite`, `antes` (data) | 200 `{ comentarios: [comment], temMais }`: os últimos comentários, do mais antigo para o mais recente, com `autor` preenchido (`nome`, `papel`) |
-| POST | `/events/:id/comments` | autenticado | `{ texto }`, de 1 a 500 caracteres | 201 `comment` com `autor` preenchido. Envia `comment:new` para a sala `event:ID` |
-| DELETE | `/comments/:id` | autor do comentário, `organizacao` dona do evento ou `admin` | — | 204. Envia `comment:deleted` para a sala `event:ID` |
+| GET | `/events/:id/comments` | público | Query opcional: `limite`, `antes` (data) | 200 `{ comentarios: [comment], temMais }`: os últimos comentários, do mais antigo para o mais recente, com `autor` preenchido (`nome`, `papel`). **Já implementada** |
+| POST | `/events/:id/comments` | autenticado | `{ texto }`, de 1 a 500 caracteres | 201 `comment` com `autor` preenchido. Envia `comment:new` para a sala `event:ID`. **Já implementada** |
+| DELETE | `/comments/:id` | autor do comentário, `organizacao` dona do evento ou `admin` | — | 204. Envia `comment:deleted` para a sala `event:ID`. **Já implementada** |
 
 - Qualquer papel pode comentar, para a organização poder responder a perguntas no próprio evento.
 - Para ver comentários mais antigos, envia-se em `antes` o `createdAt` do primeiro comentário da lista, como no feed.
+- De quem comenta só se mostram o nome e o papel: a lista é pública e o email é um dado pessoal. Se a conta já não existir, `autor` vem a `null`.
+- Também se pode comentar um evento cancelado ou já terminado, por exemplo para perguntar pela nova data.
+- Não há edição: quem se enganou apaga e escreve outra vez.
 
 ## Avisos
 
@@ -234,7 +237,8 @@ Formato exato do que a API vai devolver. Enquanto o backend não estiver pronto,
     "_id": "6750b2a3c4d5e6f7a8b9c012",
     "nome": "Núcleo de Informática",
     "tipo": "nucleo",
-    "logotipo": "https://exemplo.pt/logo-informatica.png"
+    "logotipo": "https://exemplo.pt/logo-informatica.png",
+    "dono": "6750a1f2c3d4e5f6a7b8c902"
   },
   "estado": "ativo",
   "contagens": { "vou": 12, "interesse": 30 },
@@ -284,16 +288,18 @@ Num evento cancelado, `estado` passa a `"cancelado"` e aparece `"motivoCancelame
 Não é REST, mas está ligado às rotas acima.
 
 - **Ligação:** `io({ auth: { token } })`. O servidor valida o JWT no handshake e recusa a ligação se o token for inválido (o cliente recebe `connect_error` com a mensagem). Por isso, visitantes sem conta não recebem atualizações ao vivo.
-- **Voltar a ligar:** o Socket.IO não reenvia o que foi emitido enquanto o cliente esteve desligado. Quando a ligação volta (`connect`), o frontend deve pedir o feed outra vez.
+- **Voltar a ligar:** o Socket.IO não reenvia o que foi emitido enquanto o cliente esteve desligado. Quando a ligação volta (`connect`), o frontend pede outra vez o feed ou os comentários que tem no ecrã.
 - **Sala `user:ID`:** o servidor junta cada socket à sala do seu utilizador assim que liga.
-- **Sala `event:ID`** (por implementar, com os comentários): ao abrir a página de um evento, o cliente emite `event:join` com o id do evento; ao sair, emite `event:leave`.
+- **Sala `event:ID`:** ao abrir a página de um evento, o cliente emite `event:join` com o id do evento; ao sair, emite `event:leave`.
+  - O servidor confirma a entrada: `socket.emit('event:join', id, () => { ... })`. Nessa altura o frontend pede os comentários outra vez, para não perder nenhum que tenha chegado entre o primeiro pedido e a entrada na sala.
+  - As salas perdem-se quando a ligação cai. Por isso é preciso voltar a emitir `event:join` em cada `connect`.
 
 | Evento (servidor → cliente) | Sala | Origem | Dados |
 |---|---|---|---|
 | `event:new` | `user:ID` de cada seguidor | `POST /events` | `event`, no formato de `GET /events`. **Já implementado** |
 | `notification:new` | `user:ID` do destinatário | cada notificação criada | `notification`. **Já implementado** |
-| `comment:new` | `event:ID` | `POST /events/:id/comments` | `comment` com `autor` preenchido |
-| `comment:deleted` | `event:ID` | `DELETE /comments/:id` | `{ _id, evento }`, para o comentário sair do ecrã de quem está a ver |
+| `comment:new` | `event:ID` | `POST /events/:id/comments` | `comment` com `autor` preenchido. **Já implementado** |
+| `comment:deleted` | `event:ID` | `DELETE /comments/:id` | `{ _id, evento }`, para o comentário sair do ecrã de quem está a ver. **Já implementado** |
 
 Um evento novo gera `event:new` (o feed acrescenta-o no topo) e também `notification:new` (o contador de notificações sobe). Objetivo: aparecer no feed em menos de 2 segundos.
 
