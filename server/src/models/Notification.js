@@ -1,5 +1,17 @@
 const mongoose = require('mongoose');
 
+const MAX_TEXTO = 300;
+
+// Um aviso pode ter 1000 caracteres e um motivo de cancelamento 500. Na lista
+// de notificações basta o início; o texto completo está no documento referido.
+// [...texto] separa por caracteres e assim não corta um emoji ao meio.
+function shorten(texto) {
+  if (typeof texto !== 'string') return texto;
+  const caracteres = [...texto.trim()];
+  if (caracteres.length <= MAX_TEXTO) return texto;
+  return `${caracteres.slice(0, MAX_TEXTO - 1).join('').trimEnd()}…`;
+}
+
 // Notificação para um utilizador. Fica guardada para quem não estava ligado
 // no momento; quem está ligado recebe-a também por Socket.IO
 // (notification:new na sala user:ID).
@@ -16,7 +28,8 @@ const notificationSchema = new mongoose.Schema(
       enum: {
         values: [
           'evento_novo', // uma organização seguida publicou um evento
-          'evento_cancelado', // um evento com "Vou" ou "Tenho interesse" foi cancelado
+          'evento_alterado', // mudou a hora ou o local de um evento com "Vou" ou "Tenho interesse"
+          'evento_cancelado', // foi cancelado um evento marcado ou de uma organização seguida
           'aviso', // aviso de uma organização seguida ou de um evento marcado
           'organizacao_validada', // para o dono, quando o admin valida
           'organizacao_rejeitada', // para o dono, quando o admin rejeita
@@ -44,7 +57,7 @@ const notificationSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      maxlength: 300,
+      set: shorten, // corta o que passar de 300 caracteres, em vez de dar erro
     },
     lida: {
       type: Boolean,
