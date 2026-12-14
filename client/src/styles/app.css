@@ -6,6 +6,9 @@ body {
   background: var(--fundo-exterior);
   color: var(--texto);
   font: var(--tamanho-m) / 1.45 var(--letra);
+  /* Um link ou uma palavra muito compridos partem, em vez de alargar a página.
+     É "anywhere" e não "break-word" porque só assim as grelhas contam com isso. */
+  overflow-wrap: anywhere;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -53,7 +56,7 @@ svg { width: 1.25em; height: 1.25em; flex-shrink: 0; }
   height: 16px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 16' preserveAspectRatio='none'%3E%3Cpath d='M0 9C70-3 130-1 220 8s180 10 260-3v11H0z' fill='%23eef3f6'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
-.topo-texto { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.topo-texto { flex: 1; min-width: 0; }
 .topo-texto p { margin-top: 2px; font-size: 0.875rem; color: #d5e7f2; }
 
 .nav {
@@ -130,7 +133,7 @@ svg { width: 1.25em; height: 1.25em; flex-shrink: 0; }
 .evento { color: inherit; text-decoration: none; }
 .evento-imagem { width: 100%; aspect-ratio: 16 / 8; object-fit: cover; }
 .evento-corpo { display: flex; gap: 14px; padding: 14px; }
-.evento-texto { flex: 1; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.evento-texto { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .evento-organizacao { color: var(--azul); font-weight: 600; font-size: 0.9375rem; }
 .evento-contagens { margin-top: 2px; font-size: var(--tamanho-s); color: var(--texto-suave); }
 .evento-motivo { margin-top: 2px; font-size: 0.875rem; color: var(--erro); }
@@ -189,7 +192,7 @@ a.organizacao, .organizacao a { color: var(--texto-suave); text-decoration: none
 .perfil .descricao { flex-basis: 100%; }
 
 .pedido { display: flex; align-items: center; gap: 12px; }
-.pedido div { min-width: 0; overflow-wrap: anywhere; }
+.pedido div { min-width: 0; }
 .pedido p { color: var(--texto-suave); font-size: 0.875rem; }
 
 /* ---------- Agenda ---------- */
@@ -220,8 +223,8 @@ a.organizacao, .organizacao a { color: var(--texto-suave); text-decoration: none
 .detalhe-capa { position: relative; min-height: 112px; }
 .detalhe-capa img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
 .detalhe-capa .botao-redondo { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 14px; background: rgb(8 63 95 / 0.82); }
-.detalhe h1 { margin-top: 8px; overflow-wrap: anywhere; }
-.descricao { white-space: pre-line; overflow-wrap: anywhere; }
+.detalhe h1 { margin-top: 8px; }
+.descricao { white-space: pre-line; }
 .factos { display: grid; gap: 12px; }
 .factos li { display: flex; align-items: center; gap: 12px; }
 .factos svg { width: 22px; height: 22px; color: var(--azul); }
@@ -315,7 +318,7 @@ form { display: grid; gap: var(--espaco); }
 .estado h2 { color: var(--texto); }
 .estado p::first-letter { text-transform: uppercase; }
 
-.aviso { padding: 12px 14px; border-radius: var(--raio-s); background: var(--azul-claro); color: var(--azul-escuro); overflow-wrap: anywhere; }
+.aviso { padding: 12px 14px; border-radius: var(--raio-s); background: var(--azul-claro); color: var(--azul-escuro); }
 .aviso--erro { background: var(--erro-claro); color: var(--erro); }
 .aviso--rejeitada { background: var(--erro-claro); color: var(--erro); }
 .aviso--pendente { background: var(--laranja-claro); color: var(--texto-laranja); }
@@ -357,7 +360,7 @@ form { display: grid; gap: var(--espaco); }
   pointer-events: auto;
   animation: descer 0.25s ease-out;
 }
-.toast span { flex: 1; min-width: 0; padding: 6px 0; overflow-wrap: anywhere; }
+.toast span { flex: 1; min-width: 0; padding: 6px 0; }
 .toast a, .toast button { min-width: 44px; min-height: 44px; flex-shrink: 0; display: grid; place-content: center; }
 .toast a { font-weight: 600; }
 .toast button { border: 0; background: none; color: var(--texto-suave); }
