@@ -1,4 +1,12 @@
 const { Event, Attendance } = require('../models');
+const HttpError = require('../utils/httpError');
+
+// Procura um evento. Um id mal formado dá 400 (CastError).
+async function findEvent(id) {
+  const evento = await Event.findById(id);
+  if (!evento) throw new HttpError(404, 'Evento não encontrado.');
+  return evento;
+}
 
 // Passa uma lista de eventos para o formato da API (o "event" de docs/api.md):
 // com a organização preenchida, as contagens e a marcação de quem fez o pedido.
@@ -8,7 +16,9 @@ async function formatEvents(eventos, user) {
 
   // Três pesquisas para a lista toda, ao mesmo tempo, em vez de três por evento.
   const [, grupos, minhas] = await Promise.all([
-    Event.populate(eventos, { path: 'organizacao', select: 'nome tipo logotipo' }),
+    // O "dono" é só o id da conta: serve para o frontend saber se o evento é
+    // de quem o está a ver.
+    Event.populate(eventos, { path: 'organizacao', select: 'nome tipo logotipo dono' }),
     // Uma linha por evento e tipo: { _id: { evento, tipo }, total }
     Attendance.aggregate([
       { $match: { evento: { $in: ids } } },
@@ -42,4 +52,4 @@ async function listEvents(filtro, { ordem, limite, saltar = 0, user }) {
   };
 }
 
-module.exports = { formatEvents, formatEvent, listEvents };
+module.exports = { findEvent, formatEvents, formatEvent, listEvents };

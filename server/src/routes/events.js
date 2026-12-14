@@ -2,7 +2,7 @@ const express = require('express');
 const { Event, Attendance } = require('../models');
 const { requireAuth, optionalAuth, requireRole } = require('../middleware/auth');
 const { requireOrganization, requireValidated } = require('../middleware/organization');
-const { formatEvent, listEvents } = require('../services/events');
+const { findEvent, formatEvent, listEvents } = require('../services/events');
 const { notifyNewEvent, notifyChangedEvent, notifyCancelledEvent } = require('../services/notifications');
 const { readOption, readDate, readId, readLimit, readPage } = require('../utils/query');
 const asyncHandler = require('../utils/asyncHandler');
@@ -18,13 +18,6 @@ const CAMPOS = ['titulo', 'descricao', 'categoria', 'inicio', 'fim', 'local', 'i
 // As listas de opções vêm do modelo, para não as escrever duas vezes.
 const CATEGORIAS = Event.schema.path('categoria').enumValues;
 const ESTADOS = Event.schema.path('estado').enumValues;
-
-// Procura o evento do caminho. Um id mal formado dá 400 (CastError).
-async function findEvent(id) {
-  const evento = await Event.findById(id);
-  if (!evento) throw new HttpError(404, 'Evento não encontrado.');
-  return evento;
-}
 
 function assertOwner(evento, organizacao) {
   if (!evento.organizacao.equals(organizacao._id)) {
