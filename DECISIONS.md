@@ -71,7 +71,7 @@ Antes de implementar as rotas, comparámos `docs/api.md` com os cartões das sem
 - **Publicar não falha por causa das notificações:** quando são criadas, o evento já está gravado. Se derem erro, fica no log. Com um erro 500, a organização tentava outra vez e publicava em duplicado.
 - **Cuidado com `io.to([])`:** no Socket.IO, uma lista vazia de salas envia a toda a gente. Sem a verificação em `emitToUsers`, um evento de uma organização sem seguidores aparecia a todos os utilizadores ligados.
 - **Horas nas notificações em `Europe/Lisbon`:** o servidor do Render trabalha em UTC.
-- **O chat de teste saiu.** A ligação Socket.IO passou a exigir sessão iniciada, e a página de teste mostra agora o feed e os eventos ao vivo.
+- **O chat de teste saiu.** A ligação Socket.IO passou a exigir sessão iniciada.
 - **`npm run test:api` usa uma base à parte** (`unipvc-circle-teste`) e apaga-a no fim. A base do `.env` é a do site público, e um evento de teste ficava lá visível para sempre, porque não há `DELETE`.
 - **Seed com organizações inventadas e datas relativas:** há sempre eventos passados, a decorrer e futuros, seja qual for o dia em que se corre.
 
@@ -87,11 +87,27 @@ Antes de implementar as rotas, comparámos `docs/api.md` com os cartões das sem
   - Nas atualizações em tempo real (`event:new`, `comment:new`, `notification:new`), basta alterar o estado e o React atualiza o ecrã, sem mexer no DOM à mão.
   - O Vite cria o projeto React com um comando e recarrega o browser ao gravar.
 - **Alternativa posta de parte:** HTML e JavaScript simples. Não precisava de build, mas cada ecrã e cada atualização em tempo real teriam de ser montados à mão no DOM.
-- **O que muda quando se criar o projeto Vite** (cartão "Frontend: base", semana 2):
-  - **Produção:** continua a haver um só URL. O Render faz o build do `client/` e o Express serve a pasta `client/dist`. O build command passa a ser `cd client && npm install && npm run build && cd ../server && npm install`.
-  - **Recarregar páginas:** o Express tem de devolver o `index.html` em todos os caminhos que não sejam `/api` (por exemplo `/evento/123`). Sem isso, recarregar uma página do React dá 404.
+- **O que mudou com o projeto Vite** (cartão "Frontend: base"):
+  - **Produção:** continua a haver um só URL. O Render faz o build do `client/` e o Express serve a pasta `client/dist`. O build command passou a ser `cd client && npm install && npm run build && cd ../server && npm install`.
+  - **Recarregar páginas:** o Express devolve o `index.html` em todos os caminhos que não sejam `/api` (por exemplo `/evento/123`). Sem isso, recarregar uma página do React dá 404.
   - **Desenvolvimento:** o Vite corre na porta 5173, com um proxy de `/api` e `/socket.io` para o Express (porta 3000). O browser fala só com um endereço, por isso continua a não ser preciso CORS.
-  - Até lá, o `client/` mantém a página de teste de ligação.
+
+### Como está feito (14 dez 2026)
+
+- **Poucas bibliotecas:** além do React, só o `react-router` (endereços), o `socket.io-client` e o `lucide-react` (ícones). Os dados, os formulários e o estilo são código nosso, curto, para os três o conseguirmos explicar.
+- **CSS simples com variáveis.** As cores da paleta "Atlântico" e as medidas estão em `tokens.css`. Não há texto branco sobre o laranja, porque não se lê bem (contraste de 2,45, quando o mínimo é 4,5).
+- **Token no `localStorage`:** a sessão mantém-se ao fechar o browser e o código é simples. O risco é um script malicioso na página conseguir lê-lo. Reduzimo-lo porque o React trata como texto tudo o que os utilizadores escrevem, e não usamos `dangerouslySetInnerHTML`.
+- **O frontend esconde, a API protege.** Os endereços só para organizações ou admin mandam os outros para o início, mas isso é só conforto: quem recusa é a API, com 401 ou 403.
+- **As mensagens de erro vêm da API,** campo a campo. Assim as regras existem num só sítio (os modelos) e o frontend não as repete.
+- **`useLoad` guarda em memória a última resposta de cada pedido.** Ao voltar atrás, a lista aparece logo e na mesma posição, e atualiza-se a seguir. Limpa-se ao entrar e ao sair, para ninguém ver dados da conta anterior.
+- **Depois de uma falha de rede, o feed pede os eventos outra vez,** porque o Socket.IO não reenvia o que se perdeu.
+- **Agenda:**
+  - Os filtros ficam no endereço, para se manterem ao voltar atrás e se poder partilhar a lista filtrada.
+  - Escolher um dia mostra o que começa nesse dia e os eventos de vários dias. Uma festa que começou na véspera e acaba de madrugada conta só para a véspera.
+  - "A decorrer agora" depende do relógio do telemóvel e atualiza-se a cada 30 segundos, sem novos pedidos.
+- **Avisos no topo do ecrã.** Começaram em baixo, mas tapavam os botões "Vou" e "Guardar", que é onde o polegar chega.
+- **O admin vê o nome e o email de quem pede a validação.** Sem isso, não tinha como saber se o pedido é mesmo do núcleo. Mais ninguém recebe esses dados.
+- **Imagens por link:** para já, a organização cola o endereço de uma imagem. Escolher uma fotografia do telemóvel exige um serviço externo para a guardar e ficou por decidir.
 
 ## Autenticação (2 dez 2026)
 

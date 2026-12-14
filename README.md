@@ -14,18 +14,48 @@ Aplicação web para estudantes, núcleos e associação de estudantes da UNIPVC
   - `realtime.js`: ligação e salas do Socket.IO;
   - `models/`: esquemas do Mongoose;
   - `utils/`: funções pequenas de apoio.
-- `client/`: frontend em React + Vite. Nesta fase é só uma página de teste (iniciar sessão, ver o feed e receber eventos ao vivo); o servidor serve-a, por isso o URL é um só.
+- `client/`: frontend em React + Vite. O `npm run build` cria `client/dist`, que o Express serve, por isso o URL é um só. Dentro de `client/src/`:
+  - `App.jsx`: que ecrã aparece em cada endereço e quem o pode ver;
+  - `pages/`: um ficheiro por ecrã;
+  - `components/`: peças usadas em vários ecrãs (cartão de evento, campos, navegação);
+  - `api.js`: pedidos à API, com o token e os erros;
+  - `session.jsx`, `realtime.jsx`, `toast.jsx`: sessão, Socket.IO e avisos no topo do ecrã;
+  - `hooks.js`: carregar dados, relógio e formulários;
+  - `format.js`: datas e nomes das categorias;
+  - `styles/`: cores e medidas em `tokens.css`, o resto em `app.css`.
 - `docs/api.md`: tabela de rotas da API v1.
 - `docs/modelo-dados.md`: modelo de dados (diagrama Mermaid, relações e índices).
 - `DECISIONS.md`: decisões do grupo e porquê.
 
+## Ecrãs
+
+| Endereço | Quem vê | O que é |
+|---|---|---|
+| `/entrar`, `/registar` | visitantes | login e criação de conta (estudante ou organização) |
+| `/` | todos | o ecrã inicial de cada papel: feed, organização ou validação |
+| `/agenda` | todos, mesmo sem conta | eventos por dia, com filtros (`?categoria=festas&dia=2026-12-17`) |
+| `/evento/:id` | todos, mesmo sem conta | detalhe, "Vou" e "Tenho interesse"; a organização dona edita e cancela |
+| `/organizacoes`, `/organizacao/:id` | todos, mesmo sem conta | lista, página e botão de seguir |
+| `/perfil` | com sessão | eventos marcados e terminar sessão |
+| `/gerir`, `/gerir/dados`, `/gerir/evento/...` | organização | estado da validação, dados e eventos |
+| `/validar` | admin | pedidos de validação |
+
 ## Correr localmente
+
+É preciso o Node 22.22 ou mais recente.
 
 1. `cd server`
 2. `cp .env.example .env` e preencher o `.env` (ver variáveis abaixo).
 3. `npm install`
 4. `npm run seed`, só se a base ainda não tiver as contas e os eventos de demonstração.
-5. `npm run dev`, abrir http://localhost:3000 e iniciar sessão com `estudante@demo.test` e o `DEMO_PASSWORD` do `.env`.
+5. `npm run dev`. O servidor fica em http://localhost:3000.
+
+Depois, noutro terminal, uma destas duas opções:
+
+- **Para mexer no frontend:** `cd client`, `npm install` e `npm run dev`. Abrir http://localhost:5173. O ecrã atualiza-se ao gravar cada ficheiro, e o Vite passa os pedidos da API ao servidor da porta 3000.
+- **Só para usar a app:** `cd client`, `npm install` e `npm run build`. Abrir http://localhost:3000. É assim que o site público funciona. Depois de mudar o frontend é preciso repetir o `npm run build`.
+
+Iniciar sessão com `estudante@demo.test` e o `DEMO_PASSWORD` do `.env`.
 
 Outros comandos (dentro de `server/`):
 
@@ -65,8 +95,8 @@ Só os nomes; os valores ficam no `.env` local e no painel do serviço de deploy
 
 Render (Web Service), a partir da raiz do repositório:
 
-- Build command: `cd server && npm install`
+- Build command: `cd client && npm install && npm run build && cd ../server && npm install`
 - Start command: `cd server && npm start`
 - Variáveis de ambiente: `MONGODB_URI` e `JWT_SECRET`
 
-Verificação: `GET /api/v1/health` deve responder `{"ok":true,...}`.
+Verificação: `GET /api/v1/health` deve responder `{"ok":true,...}` e a página inicial deve mostrar o login. Se aparecer "Falta construir o frontend", o build command está incompleto.
