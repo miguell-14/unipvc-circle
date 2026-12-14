@@ -1,6 +1,6 @@
 const express = require('express');
-const { User } = require('../models');
-const { requireAuth } = require('../middleware/auth');
+const { User, Organization, Follow } = require('../models');
+const { requireAuth, requireRole } = require('../middleware/auth');
 const asyncHandler = require('../utils/asyncHandler');
 
 const router = express.Router();
@@ -18,6 +18,18 @@ router.get(
       return res.status(401).json({ erro: 'Esta conta já não existe.' });
     }
     res.json(user);
+  })
+);
+
+// GET /api/v1/users/me/follows
+// As organizações que o estudante segue, por ordem alfabética.
+router.get(
+  '/me/follows',
+  requireAuth,
+  requireRole('estudante'),
+  asyncHandler(async (req, res) => {
+    const ids = await Follow.distinct('organizacao', { utilizador: req.user.id });
+    res.json(await Organization.find({ _id: { $in: ids } }).collation({ locale: 'pt' }).sort({ nome: 1 }));
   })
 );
 
