@@ -4,12 +4,15 @@ import Layout from './components/Layout.jsx';
 import { ErrorMessage, Loading } from './components/States.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
+import FeedPage from './pages/FeedPage.jsx';
+import EventPage from './pages/EventPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 // O ecrã inicial depende do papel de quem tem sessão iniciada.
 function HomePage() {
   const { user } = useSession();
   if (!user) return <Navigate to="/entrar" replace />;
+  if (user.papel === 'estudante') return <FeedPage />;
   return <Navigate to="/perfil" replace />;
 }
 
@@ -38,6 +41,7 @@ export default function App() {
       <Route path="/registar" element={<RegisterPage />} />
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/evento/:id" element={<EventPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
