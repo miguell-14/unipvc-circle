@@ -1,0 +1,191 @@
+const express = require('express');
+const { Event, Attendance } = require('../models');
+const { requireAuth, optionalAuth, requireRole } = require('../middleware/auth');
+const { requireOrganization, requireValidated } = require('../middleware/organization');
+const { formatEvent, listEvents } = require('../services/events');
+const { notifyNewEvent, notifyChangedEvent, notifyCancelledEvent } = require('../services/notifications');
+const { readOption, readDate, readId, readLimit, readPage } = require('../utils/query');
+const asyncHandler = require('../utils/asyncHandler');
+const HttpError = require('../utils/httpError');
+const pick = require('../utils/pick');
+
+const router = express.Router();
+
+// O que a organização pode escrever num evento. A organização vem do token e o
+// estado só muda no cancelamento, por isso não estão aqui.
+const CAMPOS = ['titulo', 'descricao', 'categoria', 'inicio', 'fim', 'local', 'imagem'];
+
+// As listas de opções vêm do modelo, para não as escrever duas vezes.
+const CATEGORIAS = Event.schema.path('categoria').enumValues;
+const ESTADOS = Event.schema.path('estado').enumValues;
+
+// Procura o evento do caminho. Um id mal formado dá 400 (CastError).
+async function findEvent(id) {
+  const evento = await Event.findById(id);
+  if (!evento) throw new HttpError(404, 'Evento não encontrado.');
+  return evento;
+}
+
+function assertOwner(evento, organizacao) {
+  if (!evento.organizacao.equals(organizacao._id)) {
+    throw new HttpError(403, 'Este evento é de outra organização.');
+  }
+}
+
+// Um evento cancelado ou que já terminou fica como está: não se edita, não se
+// cancela e não aceita "Vou".
+function assertOpen(evento) {
+  if (evento.estado === 'cancelado') throw new HttpError(409, 'Este evento foi cancelado.');
+  if (evento.fim <= new Date()) throw new HttpError(409, 'Este evento já terminou.');
+}
+
+// Não se publica um evento que já acabou. A regra está aqui e não no modelo
+// porque lá falhava sempre que se gravasse um evento antigo.
+// O invalidate() junta este erro aos do modelo, e o save() devolve-os todos.
+function rejectPastEnd(evento) {
+  if (evento.fim && evento.isModified('fim') && evento.fim <= new Date()) {
+    evento.invalidate('fim', 'O evento não pode terminar no passado.');
+  }
+}
+
+// GET /api/v1/events?categoria=&organizacao=&estado=&desde=&ate=&pagina=&limite=
+// A agenda. Um evento entra se decorrer em algum momento entre "desde" e "ate":
+// tem de acabar depois de "desde" e de começar antes de "ate". Sem "desde",
+// conta a partir de agora, ou seja, só os que ainda não terminaram.
+router.get(
+  '/',
+  optionalAuth,
+  asyncHandler(async (req, res) => {
+    const { query } = req;
+    const filtro = { fim: { $gt: readDate(query, 'desde') || new Date() } };
+
+    const ate = readDate(query, 'ate');
+    const categoria = readOption(query, 'categoria', CATEGORIAS);
+    const estado = readOption(query, 'estado', ESTADOS);
+    const organizacao = readId(query, 'organizacao');
+    if (ate) filtro.inicio = { $lt: ate };
+    if (categoria) filtro.categoria = categoria;
+    if (estado) filtro.estado = estado;
+    if (organizacao) filtro.organizacao = organizacao;
+
+    const limite = readLimit(query);
+    const lista = await listEvents(filtro, {
+      // O _id desempata eventos que começam à mesma hora. Sem isso, a ordem
+      // deles podia mudar entre páginas e um evento aparecia duas vezes.
+      ordem: { inicio: 1, _id: 1 },
+      saltar: (readPage(query) - 1) * limite,
+      limite,
+      user: req.user,
+    });
+    res.json(lista);
+  })
+);
+
+// GET /api/v1/events/:id
+router.get(
+  '/:id',
+  optionalAuth,
+  asyncHandler(async (req, res) => {
+    const evento = await findEvent(req.params.id);
+    res.json(await formatEvent(evento, req.user));
+  })
+);
+
+// POST /api/v1/events
+// Corpo: { titulo, descricao?, categoria, inicio, fim, local, imagem? }
+router.post(
+  '/',
+  requireOrganization,
+  requireValidated,
+  asyncHandler(async (req, res) => {
+    const evento = new Event({ ...pick(req.body, CAMPOS), organizacao: req.organizacao._id });
+    rejectPastEnd(evento);
+    await evento.save();
+
+    const formatado = await formatEvent(evento, req.user);
+    await notifyNewEvent(formatado);
+    res.status(201).json(formatado);
+  })
+);
+
+// PATCH /api/v1/events/:id
+// Corpo: só os campos que mudam.
+router.patch(
+  '/:id',
+  requireOrganization,
+  asyncHandler(async (req, res) => {
+    const evento = await findEvent(req.params.id);
+    assertOwner(evento, req.organizacao);
+    assertOpen(evento);
+
+    evento.set(pick(req.body, CAMPOS));
+    rejectPastEnd(evento);
+    // Só a hora e o local mudam os planos de quem vai. Vê-se antes do save(),
+    // porque depois de gravar o Mongoose já não sabe o que mudou.
+    const mudouPlanos = ['inicio', 'fim', 'local'].some((campo) => evento.isModified(campo));
+    await evento.save();
+
+    const formatado = await formatEvent(evento, req.user);
+    if (mudouPlanos) await notifyChangedEvent(formatado);
+    res.json(formatado);
+  })
+);
+
+// POST /api/v1/events/:id/cancel
+// Corpo: { motivoCancelamento }. Sem motivo, o modelo recusa e dá 400.
+router.post(
+  '/:id/cancel',
+  requireOrganization,
+  asyncHandler(async (req, res) => {
+    const evento = await findEvent(req.params.id);
+    assertOwner(evento, req.organizacao);
+    assertOpen(evento);
+
+    evento.set({ estado: 'cancelado', motivoCancelamento: req.body.motivoCancelamento });
+    await evento.save();
+
+    const formatado = await formatEvent(evento, req.user);
+    await notifyCancelledEvent(formatado);
+    res.json(formatado);
+  })
+);
+
+// PUT /api/v1/events/:id/attendance
+// Corpo: { tipo }   'vou' ou 'interesse'
+router.put(
+  '/:id/attendance',
+  requireAuth,
+  requireRole('estudante'),
+  asyncHandler(async (req, res) => {
+    const evento = await findEvent(req.params.id);
+    assertOpen(evento);
+
+    const marca = { utilizador: req.user.id, evento: evento._id };
+    const { tipo } = req.body;
+    // O updateOne não corre todas as validações do modelo (aceitava um pedido
+    // sem tipo), por isso validamos primeiro com um documento que não se grava.
+    await new Attendance({ ...marca, tipo }).validate();
+    // upsert: se já houver registo muda-lhe o tipo, se não houver cria-o.
+    await Attendance.updateOne(marca, { tipo }, { upsert: true });
+
+    const { minhaPresenca, contagens } = await formatEvent(evento, req.user);
+    res.json({ minhaPresenca, contagens });
+  })
+);
+
+// DELETE /api/v1/events/:id/attendance
+// Também responde 200 se não houvesse nada marcado: o resultado é o mesmo.
+router.delete(
+  '/:id/attendance',
+  requireAuth,
+  requireRole('estudante'),
+  asyncHandler(async (req, res) => {
+    const evento = await findEvent(req.params.id);
+    await Attendance.deleteOne({ utilizador: req.user.id, evento: evento._id });
+
+    const { minhaPresenca, contagens } = await formatEvent(evento, req.user);
+    res.json({ minhaPresenca, contagens });
+  })
+);
+
+module.exports = router;
