@@ -1,0 +1,49 @@
+import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { useSession } from './session.jsx';
+import Layout from './components/Layout.jsx';
+import { ErrorMessage, Loading } from './components/States.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
+import FeedPage from './pages/FeedPage.jsx';
+import EventPage from './pages/EventPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
+
+// O ecrã inicial depende do papel de quem tem sessão iniciada.
+function HomePage() {
+  const { user } = useSession();
+  if (!user) return <Navigate to="/entrar" replace />;
+  if (user.papel === 'estudante') return <FeedPage />;
+  return <Navigate to="/perfil" replace />;
+}
+
+// Envolve as rotas que só fazem sentido com sessão iniciada (ou só para um
+// papel). Isto é para a pessoa não ver ecrãs que não são dela; quem protege os
+// dados é a API, que responde 401 ou 403.
+function RequireSession({ papel }) {
+  const { user } = useSession();
+  if (!user) return <Navigate to="/entrar" replace />;
+  if (papel && user.papel !== papel) return <Navigate to="/" replace />;
+  return <Outlet />;
+}
+
+export default function App() {
+  const { user, erro, confirmar } = useSession();
+
+  // Ainda a confirmar o token guardado. Sem esta espera, a página de login
+  // aparecia por um instante a quem já tem sessão.
+  if (user === undefined) {
+    return <div className="app">{erro ? <ErrorMessage erro={erro} onRetry={confirmar} /> : <Loading />}</div>;
+  }
+
+  return (
+    <Routes>
+      <Route path="/entrar" element={<LoginPage />} />
+      <Route path="/registar" element={<RegisterPage />} />
+      <Route element={<Layout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/evento/:id" element={<EventPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}

@@ -1,129 +1,15 @@
 <!DOCTYPE html>
-<html lang="pt">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>UNIPVC Circle · página de teste</title>
-  <style>
-    :root { --azul: #0B5C8A; --fundo: #f3f6f8; --cinza: #5b6b76; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, sans-serif; background: var(--fundo); color: #1b2a33; }
-    main { max-width: 480px; margin: 0 auto; min-height: 100vh; background: #fff; }
-    header { background: var(--azul); color: #fff; padding: 16px; }
-    h1 { margin: 0; font-size: 1.1rem; }
-    #estado { font-size: .85rem; margin-top: 4px; }
-    form { display: grid; gap: 10px; padding: 16px; }
-    input, button { font: inherit; padding: 10px 12px; border-radius: 10px; }
-    input { border: 1px solid #c3ced5; }
-    button { border: 0; background: var(--azul); color: #fff; }
-    #aviso { margin: 12px 16px 0; padding: 10px 12px; border-radius: 10px; background: #fff3e0; }
-    ul { list-style: none; margin: 0; padding: 12px 16px; }
-    li { background: var(--fundo); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
-    li img { display: block; width: 100%; height: 140px; object-fit: cover; }
-    li div { padding: 10px 12px; }
-    li p { margin: 4px 0 0; font-size: .85rem; color: var(--cinza); }
-    li.novo { outline: 2px solid #f28c28; }
-    [hidden] { display: none; }
-  </style>
-</head>
-<body>
-  <!-- Página provisória, até haver o frontend em React. Serve para ver a
-       sessão, o feed e o tempo real a funcionar com a API verdadeira. -->
-  <main>
-    <header>
-      <h1>UNIPVC Circle · página de teste</h1>
-      <div id="estado">Sem sessão iniciada</div>
-    </header>
-
-    <form id="login">
-      <input id="email" type="email" placeholder="Email" autocomplete="username" required />
-      <input id="password" type="password" placeholder="Palavra-passe" autocomplete="current-password" required />
-      <button type="submit">Iniciar sessão</button>
-    </form>
-
-    <div id="aviso" hidden></div>
-    <ul id="feed"></ul>
-  </main>
-
-  <script src="/socket.io/socket.io.js"></script>
-  <script>
-    const $ = (id) => document.getElementById(id);
-
-    function mostrarAviso(texto) {
-      $('aviso').textContent = texto;
-      $('aviso').hidden = false;
-    }
-
-    // Faz um pedido à API e devolve o JSON. Se a resposta for um erro, lança-o
-    // com a mensagem que a API enviou.
-    async function api(caminho, opcoes = {}) {
-      const res = await fetch('/api/v1' + caminho, opcoes);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.erro);
-      return json;
-    }
-
-    // Usa sempre textContent e nunca innerHTML: um título com HTML lá dentro
-    // aparece como texto em vez de ser executado.
-    function criarCartao(evento, novo) {
-      const li = document.createElement('li');
-      if (novo) li.className = 'novo';
-      if (evento.imagem) {
-        const img = document.createElement('img');
-        img.src = evento.imagem;
-        img.alt = '';
-        li.append(img);
-      }
-      const corpo = document.createElement('div');
-      const titulo = document.createElement('strong');
-      titulo.textContent = evento.titulo + (evento.estado === 'cancelado' ? ' (cancelado)' : '');
-      const quando = new Date(evento.inicio).toLocaleString('pt-PT', { dateStyle: 'medium', timeStyle: 'short' });
-      const linhas = [
-        `${evento.organizacao.nome} · ${quando} · ${evento.local}`,
-        evento.motivoCancelamento || `${evento.contagens.vou} vão · ${evento.contagens.interesse} com interesse`,
-      ];
-      corpo.append(titulo, ...linhas.map((texto) => {
-        const p = document.createElement('p');
-        p.textContent = texto;
-        return p;
-      }));
-      li.append(corpo);
-      return li;
-    }
-
-    // Abre a ligação em tempo real com o token da sessão.
-    function ligarTempoReal(token, nome) {
-      const socket = io({ auth: { token } });
-      socket.on('connect', () => { $('estado').textContent = `${nome} · ligado em tempo real`; });
-      socket.on('disconnect', () => { $('estado').textContent = `${nome} · sem ligação`; });
-      socket.on('connect_error', (e) => { $('estado').textContent = e.message; });
-      socket.on('event:new', (evento) => $('feed').prepend(criarCartao(evento, true)));
-      socket.on('notification:new', (notificacao) => mostrarAviso(notificacao.texto));
-    }
-
-    $('login').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      $('aviso').hidden = true;
-      try {
-        const { token, user } = await api('/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: $('email').value, password: $('password').value }),
-        });
-        $('login').hidden = true;
-        ligarTempoReal(token, user.nome);
-
-        if (user.papel !== 'estudante') {
-          mostrarAviso('O feed é só para estudantes. Nesta conta aparecem aqui as notificações.');
-          return;
-        }
-        const { eventos } = await api('/feed', { headers: { Authorization: `Bearer ${token}` } });
-        $('feed').append(...eventos.map((evento) => criarCartao(evento, false)));
-        if (eventos.length === 0) mostrarAviso('Ainda não segues nenhuma organização com eventos.');
-      } catch (erro) {
-        mostrarAviso(erro.message);
-      }
-    });
-  </script>
-</body>
+<html lang="pt-PT">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B5C8A" />
+    <meta name="description" content="Os eventos dos núcleos e da associação de estudantes da UNIPVC, num só sítio." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>UNIPVC Circle</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>

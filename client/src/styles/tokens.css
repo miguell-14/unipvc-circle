@@ -1,0 +1,43 @@
+/* Paleta "Atlântico" e medidas base. Para acertar o aspeto com o Figma, é aqui
+   que se mexe: o app.css só usa estas variáveis. */
+:root {
+  /* Cores principais */
+  --azul: #0b5c8a;
+  --azul-escuro: #083f5f;
+  --azul-claro: #ddebf4;
+  --turquesa: #0b7773;
+  --turquesa-claro: #d8f1ef;
+  --laranja: #f28c28;
+  --laranja-claro: #fdebd8;
+  --areia: #f4ebd6;
+
+  /* Superfícies e texto */
+  --fundo: #eef3f6;
+  --fundo-exterior: #d9e3e9;
+  --superficie: #fff;
+  --linha: #d3dee5;
+  --texto: #16252f;
+  --texto-suave: #536570;
+  --erro: #9b1c13;
+  --erro-claro: #fdeae8;
+
+  /* Texto sobre os fundos claros. Todos têm contraste de pelo menos 4,5:1. */
+  --texto-laranja: #8f4406;
+  --texto-turquesa: #0a625f;
+  --texto-areia: #654e1f;
+
+  /* Tipografia */
+  --letra: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --tamanho-s: 0.8125rem;
+  --tamanho-m: 1rem;
+  --tamanho-l: 1.1875rem;
+  --tamanho-xl: 1.5rem;
+
+  /* Medidas */
+  --largura: 480px; /* coluna central no computador */
+  --espaco: 16px;
+  --raio: 16px;
+  --raio-s: 10px;
+  --altura-nav: 62px;
+  --sombra: 0 1px 2px rgb(8 63 95 / 0.08), 0 4px 12px rgb(8 63 95 / 0.06);
+}
