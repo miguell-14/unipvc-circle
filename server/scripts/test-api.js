@@ -1,0 +1,363 @@
+// Testa organizações, eventos, seguir, "Vou", feed e tempo real de ponta a ponta.
+// Uso, dentro de server/:  npm run test:api
+//
+// Não precisa de outro terminal: arranca o seu próprio servidor, na porta 3999,
+// e usa uma base de dados à parte no mesmo cluster do .env, que apaga no fim.
+// Por isso nunca mexe nos dados do site público.
+require('dotenv').config();
+const crypto = require('node:crypto');
+
+const BASE_DE_TESTE = 'unipvc-circle-teste';
+const url = 'http://localhost:3999';
+
+if (!process.env.MONGODB_URI) {
+  console.error('Falta o MONGODB_URI no .env (ver o README).');
+  process.exit(1);
+}
+
+// Trocamos as variáveis antes de carregar o servidor. O dotenv não substitui as
+// que já existem, por isso o index.js usa estas e não as do .env.
+const uri = new URL(process.env.MONGODB_URI);
+uri.pathname = `/${BASE_DE_TESTE}`;
+process.env.MONGODB_URI = uri.href;
+process.env.PORT = '3999';
+process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex');
+require('../src/index.js');
+
+const mongoose = require('mongoose');
+const { io } = require('socket.io-client');
+const modelos = require('../src/models');
+const { hashPassword } = require('../src/utils/password');
+const { criaPedido, verifica, resumo } = require('./helpers');
+
+const { User, Event, Follow, Attendance, Notification } = modelos;
+const pedido = criaPedido(url);
+const password = crypto.randomBytes(12).toString('hex');
+
+const espera = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const daquiA = (horas) => new Date(Date.now() + horas * 60 * 60 * 1000).toISOString();
+
+// Um evento válido, para mudar só o que interessa em cada teste.
+const evento = (dados) => ({
+  titulo: 'Evento de teste',
+  categoria: 'cultura',
+  inicio: daquiA(24),
+  fim: daquiA(27),
+  local: 'ESTG',
+  ...dados,
+});
+
+async function preparar() {
+  for (let i = 0; i < 40 && mongoose.connection.readyState !== 1; i += 1) await espera(500);
+  // Última barreira antes de apagar dados: confirmar que a base é a de teste.
+  if (mongoose.connection.name !== BASE_DE_TESTE) throw new Error('não consegui ligar à base de teste');
+  for (const modelo of Object.values(modelos)) {
+    await modelo.init(); // espera que os índices únicos estejam criados
+    await modelo.deleteMany({}); // restos de um teste interrompido
+  }
+}
+
+// Regista uma conta pela API e devolve { id, token }.
+async function registar(nome, papel) {
+  const email = `${nome.toLowerCase()}@teste.test`;
+  const r = await pedido('POST', '/auth/register', { corpo: { nome, email, password, papel } });
+  return { id: r.json.user._id, token: r.json.token };
+}
+
+// Liga um cliente Socket.IO e guarda tudo o que ele recebe.
+function ligar(token) {
+  const socket = io(url, { auth: { token }, reconnection: false, forceNew: true });
+  const recebidos = [];
+  socket.onAny((nome, dados) => recebidos.push({ nome, dados, hora: Date.now() }));
+  return new Promise((resolve) => {
+    socket.on('connect', () => resolve({ socket, recebidos, ligado: true }));
+    socket.on('connect_error', (e) => resolve({ socket, recebidos, ligado: false, erro: e.message }));
+  });
+}
+
+async function main() {
+  await preparar();
+  let r;
+
+  // O admin não se pode registar pela API, por isso é criado na base.
+  await User.create({ nome: 'Admin', email: 'admin@teste.test', papel: 'admin', passwordHash: await hashPassword(password) });
+  r = await pedido('POST', '/auth/login', { corpo: { email: 'admin@teste.test', password } });
+  const admin = { token: r.json.token };
+  const ana = await registar('Ana', 'estudante');
+  const rui = await registar('Rui', 'estudante');
+  const contaA = await registar('ContaA', 'organizacao');
+  const contaB = await registar('ContaB', 'organizacao');
+
+  console.log('\nOrganizações');
+  r = await pedido('POST', '/events', { token: contaA.token, corpo: evento() });
+  verifica('conta sem organização não publica -> 403', r.status === 403, r);
+
+  r = await pedido('POST', '/organizations', {
+    token: contaA.token,
+    corpo: { nome: 'Núcleo A', tipo: 'nucleo', estadoValidacao: 'validada', logotipo: 'https://exemplo.pt/a.png' },
+  });
+  const orgA = r.json;
+  verifica('criar -> 201, pendente mesmo que peça "validada"', r.status === 201 && orgA.estadoValidacao === 'pendente', r);
+
+  r = await pedido('POST', '/organizations', { token: contaA.token, corpo: { nome: 'Outra', tipo: 'nucleo' } });
+  verifica('segunda organização na mesma conta -> 409', r.status === 409 && /já tem uma/.test(r.json.erro), r);
+  r = await pedido('POST', '/organizations', { token: contaB.token, corpo: { nome: 'Núcleo A', tipo: 'nucleo' } });
+  verifica('nome repetido -> 409', r.status === 409 && /este nome/.test(r.json.erro), r);
+  r = await pedido('POST', '/organizations', { token: ana.token, corpo: { nome: 'Núcleo X', tipo: 'nucleo' } });
+  verifica('estudante não cria organizações -> 403', r.status === 403, r);
+
+  r = await pedido('POST', '/events', { token: contaA.token, corpo: evento() });
+  verifica('organização pendente não publica -> 403', r.status === 403, r);
+  r = await pedido('GET', '/organizations');
+  verifica('a lista pública não mostra as pendentes', r.status === 200 && r.json.length === 0, r);
+  r = await pedido('GET', `/organizations/${orgA._id}`, { token: ana.token });
+  verifica('página de uma pendente -> 404 para estudantes', r.status === 404, r);
+  r = await pedido('GET', `/organizations/${orgA._id}`, { token: contaA.token });
+  verifica('... mas 200 para o dono', r.status === 200, r);
+  r = await pedido('PUT', `/organizations/${orgA._id}/follow`, { token: ana.token });
+  verifica('não se segue uma organização pendente -> 404', r.status === 404, r);
+  r = await pedido('GET', '/organizations?estado=pendente', { token: admin.token });
+  verifica('o admin vê as pendentes', r.json.length === 1 && r.json[0]._id === orgA._id, r);
+  r = await pedido('GET', '/organizations?estado=pendente', { token: ana.token });
+  verifica('para um estudante, "estado" é ignorado', r.json.length === 0, r);
+
+  const validar = (id, estado, quem) =>
+    pedido('PATCH', `/organizations/${id}/validation`, { token: quem.token, corpo: { estado } });
+  r = await validar(orgA._id, 'validada', contaA);
+  verifica('uma organização não se valida a si própria -> 403', r.status === 403, r);
+  r = await validar(orgA._id, 'talvez', admin);
+  verifica('estado de validação inventado -> 400', r.status === 400, r);
+  r = await validar(orgA._id, 'rejeitada', admin);
+  verifica('o admin rejeita', r.json.estadoValidacao === 'rejeitada', r);
+  r = await pedido('PATCH', `/organizations/${orgA._id}`, { token: contaB.token, corpo: { nome: 'Roubada' } });
+  verifica('editar a organização de outra conta -> 403', r.status === 403, r);
+  r = await pedido('PATCH', `/organizations/${orgA._id}`, { token: contaA.token, corpo: { descricao: 'Dados corrigidos.' } });
+  verifica('rejeitada que corrige os dados volta a pendente', r.json.estadoValidacao === 'pendente', r);
+  r = await validar(orgA._id, 'validada', admin);
+  verifica('o admin valida', r.json.estadoValidacao === 'validada', r);
+  await validar(orgA._id, 'validada', admin);
+  const avisosA = await Notification.find({ destinatario: contaA.id }).sort({ createdAt: 1 });
+  verifica('o dono é avisado uma vez de cada decisão',
+    avisosA.map((n) => n.tipo).join() === 'organizacao_rejeitada,organizacao_validada', avisosA);
+
+  r = await pedido('POST', '/organizations', { token: contaB.token, corpo: { nome: 'Associação B', tipo: 'associacao' } });
+  const orgB = r.json;
+  await validar(orgB._id, 'validada', admin);
+  r = await pedido('GET', '/organizations?tipo=associacao');
+  verifica('filtrar por tipo', r.json.length === 1 && r.json[0].nome === 'Associação B', r);
+
+  console.log('\nEventos');
+  const publicar = (conta, dados) => pedido('POST', '/events', { token: conta.token, corpo: evento(dados) });
+  r = await pedido('POST', '/events', { corpo: evento() });
+  verifica('publicar sem token -> 401', r.status === 401, r);
+  r = await publicar(ana);
+  verifica('publicar como estudante -> 403', r.status === 403, r);
+  r = await pedido('POST', '/events', { token: contaA.token, corpo: {} });
+  verifica('publicar sem dados -> 400 com a mensagem de cada campo',
+    r.status === 400 && Object.keys(r.json.detalhes).sort().join() === 'categoria,fim,inicio,local,titulo', r);
+  r = await publicar(contaA, { fim: daquiA(23) });
+  verifica('fim antes do início -> 400', r.status === 400 && 'fim' in r.json.detalhes, r);
+  r = await publicar(contaA, { inicio: daquiA(-5), fim: daquiA(-2), titulo: '' });
+  verifica('evento no passado -> 400, junto com os outros erros',
+    r.status === 400 && /passado/.test(r.json.detalhes.fim) && 'titulo' in r.json.detalhes, r);
+  r = await publicar(contaA, { inicio: 'amanhã' });
+  verifica('data mal escrita -> 400 em português', r.status === 400 && r.json.detalhes.inicio === 'Valor inválido.', r);
+  r = await publicar(contaA, { descricao: 'a'.repeat(2001) });
+  verifica('descrição demasiado longa -> 400', r.status === 400 && 'descricao' in r.json.detalhes, r);
+
+  r = await publicar(contaA, { titulo: 'Festa A', categoria: 'festas', organizacao: orgB._id, estado: 'cancelado' });
+  const festa = r.json;
+  verifica('publicar -> 201, com a organização do token e não a do corpo',
+    r.status === 201 && festa.organizacao._id === orgA._id && festa.estado === 'ativo', r);
+  verifica('o evento traz logótipo, contagens e minhaPresenca',
+    festa.organizacao.logotipo === 'https://exemplo.pt/a.png' && festa.contagens.vou === 0 && festa.minhaPresenca === null, r);
+  r = await publicar(contaB, { titulo: 'Torneio B', categoria: 'desporto', inicio: daquiA(48), fim: daquiA(50) });
+  const torneio = r.json;
+
+  r = await pedido('PATCH', `/events/${torneio._id}`, { token: contaA.token, corpo: { titulo: 'Roubado' } });
+  verifica('organização A edita evento da B -> 403', r.status === 403, r);
+  r = await pedido('POST', `/events/${torneio._id}/cancel`, { token: contaA.token, corpo: { motivoCancelamento: 'x' } });
+  verifica('organização A cancela evento da B -> 403', r.status === 403, r);
+  r = await pedido('PATCH', `/events/${festa._id}`, { token: contaA.token, corpo: { inicio: daquiA(30) } });
+  verifica('mudar só o início para depois do fim -> 400', r.status === 400 && 'fim' in r.json.detalhes, r);
+  r = await pedido('PATCH', `/events/${festa._id}`, { token: contaA.token, corpo: { titulo: 'Festa de Natal', estado: 'cancelado' } });
+  verifica('editar -> 200, e o PATCH não mexe no estado',
+    r.status === 200 && r.json.titulo === 'Festa de Natal' && r.json.estado === 'ativo', r);
+  r = await pedido('GET', `/events/${new mongoose.Types.ObjectId()}`);
+  verifica('evento que não existe -> 404', r.status === 404, r);
+  r = await pedido('GET', '/events/abc');
+  verifica('id mal formado -> 400', r.status === 400, r);
+
+  console.log('\nAgenda e filtros');
+  const titulos = (resposta) => resposta.json.eventos.map((e) => e.titulo).join();
+  // A API não deixa publicar eventos passados, por isso criam-se na base.
+  await Event.create([
+    { ...evento({ titulo: 'Acabou', inicio: daquiA(-30), fim: daquiA(-26) }), organizacao: orgA._id },
+    { ...evento({ titulo: 'Começou ontem', inicio: daquiA(-25), fim: daquiA(2) }), organizacao: orgA._id },
+  ]);
+  r = await pedido('GET', '/events');
+  verifica('mostra o que ainda não terminou, por data (mesmo que tenha começado ontem)',
+    titulos(r) === 'Começou ontem,Festa de Natal,Torneio B', titulos(r));
+  const agora = new Date().toISOString();
+  r = await pedido('GET', `/events?desde=${agora}&ate=${agora}`);
+  verifica('"a decorrer agora" com desde = ate = agora', titulos(r) === 'Começou ontem', titulos(r));
+  r = await pedido('GET', `/events?desde=${daquiA(-48)}&ate=${daquiA(-25.5)}`);
+  verifica('eventos passados com desde e ate', titulos(r) === 'Acabou', titulos(r));
+  r = await pedido('GET', '/events?categoria=desporto');
+  verifica('filtrar por categoria', titulos(r) === 'Torneio B', titulos(r));
+  r = await pedido('GET', `/events?organizacao=${orgB._id}`);
+  verifica('filtrar por organização', titulos(r) === 'Torneio B', titulos(r));
+  r = await pedido('GET', '/events?categoria[$ne]=festas');
+  verifica('injeção NoSQL na query -> 400', r.status === 400, r);
+  r = await pedido('GET', '/events?organizacao[$ne]=x');
+  verifica('injeção NoSQL no id -> 400', r.status === 400, r);
+  r = await pedido('GET', '/events?desde=ontem');
+  verifica('data inválida na query -> 400', r.status === 400, r);
+  const pagina1 = await pedido('GET', '/events?limite=2');
+  const pagina2 = await pedido('GET', '/events?limite=2&pagina=2');
+  verifica('páginas sem repetir nem saltar eventos',
+    titulos(pagina1) === 'Começou ontem,Festa de Natal' && pagina1.json.temMais === true &&
+    titulos(pagina2) === 'Torneio B' && pagina2.json.temMais === false, [titulos(pagina1), titulos(pagina2)]);
+  r = await pedido('GET', '/events?limite=abc&pagina=99999999999999999999');
+  verifica('números absurdos na query não dão erro no servidor', r.status === 200 && titulos(r) === '', r);
+
+  console.log('\nSeguir e "Vou"');
+  const seguir = (quem, org) => pedido('PUT', `/organizations/${org._id}/follow`, { token: quem.token });
+  const marcar = (quem, ev, tipo) => pedido('PUT', `/events/${ev._id}/attendance`, { token: quem.token, corpo: { tipo } });
+  r = await pedido('GET', '/feed', { token: ana.token });
+  verifica('feed vazio para quem não segue ninguém', r.status === 200 && titulos(r) === '' && r.json.temMais === false, r);
+  r = await seguir(ana, orgA);
+  verifica('seguir -> aSeguir e 1 seguidor', r.json.aSeguir === true && r.json.seguidores === 1, r);
+  const repetidos = await Promise.all(Array.from({ length: 10 }, () => seguir(ana, orgA)));
+  verifica('seguir 10 vezes ao mesmo tempo -> sempre 200 e 1 só registo',
+    repetidos.every((x) => x.status === 200) && (await Follow.countDocuments()) === 1, repetidos.map((x) => x.status));
+  r = await pedido('GET', `/organizations/${orgA._id}`, { token: ana.token });
+  verifica('a página da organização diz que a Ana a segue', r.json.aSeguir === true && r.json.seguidores === 1, r);
+  r = await pedido('GET', `/organizations/${orgA._id}`);
+  verifica('... e a um visitante diz que não', r.json.aSeguir === false && r.json.seguidores === 1, r);
+  r = await pedido('GET', '/users/me/follows', { token: ana.token });
+  verifica('lista das organizações que a Ana segue', r.json.length === 1 && r.json[0]._id === orgA._id, r);
+  r = await pedido('GET', '/feed', { token: ana.token });
+  verifica('o feed só mostra organizações seguidas, do mais recente para o mais antigo',
+    titulos(r) === 'Começou ontem,Festa de Natal', titulos(r));
+  const feed1 = await pedido('GET', '/feed?limite=1', { token: ana.token });
+  const feed2 = await pedido('GET', `/feed?limite=1&antes=${feed1.json.eventos[0].createdAt}`, { token: ana.token });
+  verifica('carregar mais no feed, com "antes"',
+    feed1.json.temMais === true && titulos(feed2) === 'Festa de Natal' && feed2.json.temMais === false, [titulos(feed1), titulos(feed2)]);
+  r = await pedido('GET', '/feed', { token: contaA.token });
+  verifica('o feed é só para estudantes -> 403', r.status === 403, r);
+
+  await marcar(ana, festa, 'vou');
+  r = await marcar(rui, festa, 'vou');
+  verifica('dois utilizadores com "Vou" -> contador 2', r.json.contagens.vou === 2, r);
+  r = await marcar(rui, festa, 'vou');
+  verifica('o mesmo utilizador outra vez -> continua 2', r.json.contagens.vou === 2, r);
+  const marcas = await Promise.all(Array.from({ length: 10 }, () => marcar(rui, torneio, 'interesse')));
+  verifica('marcar 10 vezes ao mesmo tempo -> sempre 200 e 1 só registo',
+    marcas.every((x) => x.status === 200) && (await Attendance.countDocuments({ evento: torneio._id })) === 1, marcas.map((x) => x.status));
+  r = await marcar(rui, festa, 'interesse');
+  verifica('mudar de "Vou" para "Tenho interesse" passa de um contador para o outro',
+    r.json.contagens.vou === 1 && r.json.contagens.interesse === 1 && r.json.minhaPresenca === 'interesse', r);
+  r = await marcar(ana, festa, undefined);
+  verifica('marcar sem tipo -> 400', r.status === 400 && 'tipo' in r.json.detalhes, r);
+  r = await marcar(contaA, festa, 'vou');
+  verifica('uma organização não marca "Vou" -> 403', r.status === 403, r);
+  r = await pedido('GET', `/events/${festa._id}`, { token: ana.token });
+  verifica('o detalhe mostra a marcação da Ana', r.json.minhaPresenca === 'vou' && r.json.contagens.vou === 1, r);
+  r = await pedido('GET', `/events/${festa._id}`, { token: 'token.estragado.qualquer' });
+  verifica('token inválido numa página pública -> abre como visitante', r.status === 200 && r.json.minhaPresenca === null, r);
+  r = await pedido('GET', '/users/me/attendances', { token: rui.token });
+  verifica('a agenda do Rui, por data',
+    r.json.map((x) => `${x.evento.titulo}:${x.tipo}`).join() === 'Festa de Natal:interesse,Torneio B:interesse', r);
+  r = await pedido('DELETE', `/events/${torneio._id}/attendance`, { token: rui.token });
+  verifica('tirar a marcação', r.status === 200 && r.json.minhaPresenca === null && r.json.contagens.interesse === 0, r);
+  const acabado = await Event.findOne({ titulo: 'Acabou' });
+  r = await marcar(ana, acabado, 'vou');
+  verifica('marcar um evento que já terminou -> 409', r.status === 409, r);
+
+  console.log('\nTempo real');
+  r = await ligar(undefined);
+  verifica('ligação sem token -> recusada', !r.ligado && /Sessão inválida/.test(r.erro), r.erro);
+  r = await ligar('token.estragado.qualquer');
+  verifica('ligação com token inválido -> recusada', !r.ligado, r.erro);
+
+  // A Ana segue a organização A; o Rui não segue ninguém.
+  const sAna = await ligar(ana.token);
+  const sRui = await ligar(rui.token);
+  const recebeu = (cliente, nome) => cliente.recebidos.filter((m) => m.nome === nome);
+  const limpar = () => { sAna.recebidos.length = 0; sRui.recebidos.length = 0; };
+  await Notification.deleteMany({});
+
+  const inicio = Date.now();
+  r = await publicar(contaA, { titulo: 'Concerto' });
+  const concerto = r.json;
+  await espera(500);
+  const [novo] = recebeu(sAna, 'event:new');
+  verifica(`quem segue recebe event:new em menos de 2 s (${novo ? novo.hora - inicio : '?'} ms)`, novo && novo.hora - inicio < 2000);
+  verifica('... com o mesmo formato da API', JSON.stringify(novo?.dados) === JSON.stringify(concerto), novo?.dados);
+  verifica('... e a notificação "evento_novo"',
+    recebeu(sAna, 'notification:new').map((m) => m.dados.texto).join() === 'Núcleo A publicou: Concerto', sAna.recebidos);
+  verifica('quem não segue não recebe nada', sRui.recebidos.length === 0, sRui.recebidos);
+  limpar();
+  await publicar(contaB, { titulo: 'Sem seguidores' });
+  await espera(500);
+  verifica('evento de uma organização sem seguidores não chega a ninguém',
+    sAna.recebidos.length === 0 && sRui.recebidos.length === 0, [sAna.recebidos, sRui.recebidos]);
+
+  console.log('\nAlterações e cancelamentos');
+  // A Ana segue e marcou; o Rui só marcou.
+  await marcar(ana, concerto, 'vou');
+  await marcar(rui, concerto, 'interesse');
+  limpar();
+  const editar = (dados) => pedido('PATCH', `/events/${concerto._id}`, { token: contaA.token, corpo: dados });
+  await editar({ titulo: 'Concerto acústico', inicio: concerto.inicio, fim: concerto.fim, local: concerto.local });
+  await espera(300);
+  verifica('mudar só o título não avisa ninguém', sAna.recebidos.length === 0 && sRui.recebidos.length === 0, sAna.recebidos);
+  await editar({ local: 'Cantina da ESTG' });
+  await espera(300);
+  const textoAlterado = recebeu(sRui, 'notification:new')[0]?.dados;
+  verifica('mudar o local avisa quem marcou', textoAlterado?.tipo === 'evento_alterado' && recebeu(sAna, 'notification:new').length === 1, sRui.recebidos);
+  console.log(`       "${textoAlterado?.texto}"`);
+  limpar();
+  const cancelar = (motivoCancelamento) =>
+    pedido('POST', `/events/${concerto._id}/cancel`, { token: contaA.token, corpo: { motivoCancelamento } });
+  r = await cancelar(undefined);
+  verifica('cancelar sem motivo -> 400', r.status === 400 && 'motivoCancelamento' in r.json.detalhes, r);
+  r = await cancelar('A banda adoeceu. '.repeat(25));
+  verifica('cancelar -> 200 com o motivo', r.status === 200 && r.json.estado === 'cancelado', r);
+  await espera(300);
+  const [avisoAna, ...repetidosAna] = recebeu(sAna, 'notification:new');
+  verifica('quem segue e marcou recebe um só aviso', avisoAna?.dados.tipo === 'evento_cancelado' && repetidosAna.length === 0, sAna.recebidos);
+  verifica('quem só marcou também recebe', recebeu(sRui, 'notification:new').length === 1, sRui.recebidos);
+  verifica('um motivo comprido é cortado na notificação (300)', avisoAna?.dados.texto.length === 300, avisoAna?.dados.texto);
+  r = await cancelar('outra vez');
+  verifica('cancelar duas vezes -> 409', r.status === 409, r);
+  r = await editar({ local: 'Outro' });
+  verifica('editar um evento cancelado -> 409', r.status === 409, r);
+  r = await marcar(ana, concerto, 'vou');
+  verifica('marcar um evento cancelado -> 409', r.status === 409, r);
+  r = await pedido('GET', '/events?estado=cancelado');
+  verifica('o estudante vê o evento como cancelado, com o motivo',
+    titulos(r) === 'Concerto acústico' && r.json.eventos[0].motivoCancelamento.startsWith('A banda'), r);
+  const guardadas = await Notification.find({ destinatario: ana.id }).populate('referencia');
+  verifica('as notificações ficam guardadas e apontam para o evento',
+    guardadas.length === 3 && guardadas.every((n) => n.referencia?.titulo === 'Concerto acústico'), guardadas.length);
+
+  console.log('');
+  r = await pedido('DELETE', `/organizations/${orgA._id}/follow`, { token: ana.token });
+  verifica('deixar de seguir', r.json.aSeguir === false && r.json.seguidores === 0, r);
+  r = await pedido('GET', '/feed', { token: ana.token });
+  verifica('... e o feed fica vazio', titulos(r) === '', titulos(r));
+
+  resumo();
+}
+
+main()
+  .catch((err) => {
+    console.error('O teste parou a meio:', err);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    if (mongoose.connection.name === BASE_DE_TESTE) await mongoose.connection.dropDatabase();
+    process.exit();
+  });

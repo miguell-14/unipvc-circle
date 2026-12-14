@@ -9,7 +9,8 @@
     "dev": "node --watch src/index.js",
     "seed": "node scripts/seed.js",
     "test:socket": "node scripts/test-socket.js",
-    "test:auth": "node scripts/test-auth.js"
+    "test:auth": "node scripts/test-auth.js",
+    "test:api": "node scripts/test-api.js"
   },
   "engines": {
     "node": ">=20"
