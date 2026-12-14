@@ -22,7 +22,9 @@ export default function OrganizationsPage() {
 
   return (
     <>
-      <PageHeader titulo="Organizações" subtitulo="Segue as que te interessam e recebe os eventos no feed" />
+      {/* Para o estudante não é um separador: chega aqui pelo feed e precisa de voltar. */}
+      <PageHeader titulo="Organizações" subtitulo="Segue as que te interessam e recebe os eventos no feed"
+        voltar={user?.papel === 'estudante'} />
       {erro && <ErrorMessage erro={erro} onRetry={recarregar} />}
       {!erro && (!organizacoes || aEspera) && <Loading />}
       {organizacoes && !aEspera && (

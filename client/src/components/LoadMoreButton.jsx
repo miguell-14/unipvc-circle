@@ -22,6 +22,7 @@ export default function LoadMoreButton({
         const ids = new Set(atual[lista].map((x) => x._id));
         const novos = pagina[lista].filter((x) => !ids.has(x._id));
         return {
+          ...atual,
           [lista]: noInicio ? [...novos, ...atual[lista]] : [...atual[lista], ...novos],
           temMais: pagina.temMais,
         };

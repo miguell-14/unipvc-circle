@@ -9,11 +9,12 @@ const ToastContext = createContext(null);
 //   const mostrar = useToast();
 //   mostrar('Evento publicado.');
 //   mostrar('Núcleo Byte publicou: ...', '/evento/123');   // com ligação
+// "aoAbrir" é opcional e corre quando a pessoa toca em "Ver".
 export const useToast = () => useContext(ToastContext);
 
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null);
-  const mostrar = useCallback((texto, para) => setToast({ texto, para }), []);
+  const mostrar = useCallback((texto, para, aoAbrir) => setToast({ texto, para, aoAbrir }), []);
   const fechar = () => setToast(null);
 
   useEffect(() => {
@@ -31,7 +32,7 @@ export function ToastProvider({ children }) {
         {toast && (
           <div className="toast">
             <span>{toast.texto}</span>
-            {toast.para && <Link to={toast.para} onClick={fechar}>Ver</Link>}
+            {toast.para && <Link to={toast.para} onClick={() => { toast.aoAbrir?.(); fechar(); }}>Ver</Link>}
             <button type="button" onClick={fechar} aria-label="Fechar o aviso"><X aria-hidden="true" /></button>
           </div>
         )}
