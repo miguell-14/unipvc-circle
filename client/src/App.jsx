@@ -6,6 +6,9 @@ import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import FeedPage from './pages/FeedPage.jsx';
 import EventPage from './pages/EventPage.jsx';
+import OrganizationsPage from './pages/OrganizationsPage.jsx';
+import OrganizationPage from './pages/OrganizationPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 // O ecrã inicial depende do papel de quem tem sessão iniciada.
@@ -42,6 +45,11 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/evento/:id" element={<EventPage />} />
+        <Route path="/organizacoes" element={<OrganizationsPage />} />
+        <Route path="/organizacao/:id" element={<OrganizationPage />} />
+        <Route element={<RequireSession />}>
+          <Route path="/perfil" element={<ProfilePage />} />
+        </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
