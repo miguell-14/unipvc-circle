@@ -1,16 +1,17 @@
 import { NavLink } from 'react-router';
-import { House, LogIn, User, Users } from 'lucide-react';
+import { CalendarDays, House, LogIn, User, Users } from 'lucide-react';
 import { useSession } from '../session.jsx';
 
+const AGENDA = { para: '/agenda', texto: 'Agenda', Icone: CalendarDays };
 const ORGANIZACOES = { para: '/organizacoes', texto: 'Organizações', Icone: Users };
 const PERFIL = { para: '/perfil', texto: 'Perfil', Icone: User };
 
 // Os separadores de cada papel.
 const SEPARADORES = {
-  estudante: [{ para: '/', texto: 'Feed', Icone: House }, ORGANIZACOES, PERFIL],
-  organizacao: [ORGANIZACOES, PERFIL],
-  admin: [ORGANIZACOES, PERFIL],
-  visitante: [ORGANIZACOES, { para: '/entrar', texto: 'Entrar', Icone: LogIn }],
+  estudante: [{ para: '/', texto: 'Feed', Icone: House }, AGENDA, ORGANIZACOES, PERFIL],
+  organizacao: [AGENDA, ORGANIZACOES, PERFIL],
+  admin: [AGENDA, ORGANIZACOES, PERFIL],
+  visitante: [AGENDA, ORGANIZACOES, { para: '/entrar', texto: 'Entrar', Icone: LogIn }],
 };
 
 export default function BottomNav() {

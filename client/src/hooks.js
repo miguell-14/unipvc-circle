@@ -27,7 +27,7 @@ export function useLoad(caminho) {
     api(caminho).then(
       (dados) => { if (atual) guardar(dados); },
       // Com dados em cache, é melhor mostrá-los do que trocá-los por um erro.
-      (erro) => { if (atual && !cache.has(caminho)) setResposta({ caminho, erro }); }
+      (erro) => { if (atual && !cache.get(caminho)) setResposta({ caminho, erro }); }
     );
     return () => { atual = false; };
   }, [caminho, pedido]);

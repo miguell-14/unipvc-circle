@@ -4,8 +4,8 @@ import { api } from '../api.js';
 import { useLoad } from '../hooks.js';
 import { useSocketEvent } from '../realtime.jsx';
 import { useSession } from '../session.jsx';
-import { useToast } from '../toast.jsx';
 import EventCard from '../components/EventCard.jsx';
+import LoadMoreButton from '../components/LoadMoreButton.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { Empty, ErrorMessage, Loading } from '../components/States.jsx';
 
@@ -17,10 +17,8 @@ function addToTop(novos, atuais) {
 
 export default function FeedPage() {
   const { user } = useSession();
-  const mostrar = useToast();
   const { dados, erro, recarregar, setDados } = useLoad('/feed');
   const [novos, setNovos] = useState([]); // ids dos que chegaram em tempo real
-  const [aCarregarMais, setACarregarMais] = useState(false);
 
   useSocketEvent('event:new', (evento) => {
     setNovos((ids) => [...ids, evento._id]);
@@ -42,18 +40,6 @@ export default function FeedPage() {
     setDados((atual) => atual && { ...atual, eventos: atual.eventos.map((e) => (e._id === evento._id ? evento : e)) });
   });
 
-  async function carregarMais() {
-    setACarregarMais(true);
-    try {
-      const pagina = await api(`/feed?antes=${dados.eventos.at(-1).createdAt}`);
-      setDados((atual) => ({ eventos: [...atual.eventos, ...pagina.eventos], temMais: pagina.temMais }));
-    } catch (e) {
-      mostrar(e.message);
-    } finally {
-      setACarregarMais(false);
-    }
-  }
-
   let conteudo;
   if (erro) conteudo = <ErrorMessage erro={erro} onRetry={recarregar} />;
   else if (!dados) conteudo = <Loading />;
@@ -64,9 +50,7 @@ export default function FeedPage() {
           <EventCard key={evento._id} evento={evento} novo={novos.includes(evento._id)} />
         ))}
         {dados.temMais && (
-          <button type="button" className="botao" disabled={aCarregarMais} onClick={carregarMais}>
-            {aCarregarMais ? 'A carregar…' : 'Carregar mais'}
-          </button>
+          <LoadMoreButton caminho={`/feed?antes=${dados.eventos.at(-1).createdAt}`} setDados={setDados} />
         )}
         {dados.eventos.length === 0 && (
           <Empty titulo="O teu feed está vazio">

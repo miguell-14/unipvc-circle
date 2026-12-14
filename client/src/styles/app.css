@@ -188,6 +188,23 @@ a.organizacao, .organizacao a { color: var(--texto-suave); text-decoration: none
 .perfil .contagens { flex: 1; }
 .perfil .descricao { flex-basis: 100%; }
 
+/* ---------- Agenda ---------- */
+/* Filas que deslizam para o lado com o dedo. Com rato não dá para arrastar, por
+   isso no computador aparece uma barra de deslocamento fina. */
+.faixa { position: relative; display: flex; gap: 8px; padding: 6px var(--espaco); overflow-x: auto; scrollbar-width: none; }
+@media (hover: hover) { .faixa { scrollbar-width: thin; } }
+.faixa button {
+  flex-shrink: 0;
+  min-height: 44px;
+  border: 1px solid var(--linha);
+  background: var(--superficie);
+  font-size: 0.875rem;
+}
+.faixa button[aria-pressed='true'] { border-color: var(--azul); background: var(--azul); color: #fff; }
+.filtro { padding: 0 16px; border-radius: 22px; }
+.dia { min-width: 52px; padding: 6px 4px; border-radius: 12px; line-height: 1.2; }
+.dia strong { display: block; font-size: 1.125rem; }
+
 /* ---------- Página do evento ---------- */
 /* Ocupa pelo menos o ecrã todo, para a barra dos botões ficar sempre em baixo. */
 .detalhe {
@@ -286,12 +303,14 @@ form { display: grid; gap: 14px; }
   color: var(--texto-suave);
 }
 .estado h2 { color: var(--texto); }
+.estado p::first-letter { text-transform: uppercase; }
 
 .aviso { padding: 12px 14px; border-radius: var(--raio-s); background: var(--azul-claro); color: var(--azul-escuro); overflow-wrap: anywhere; }
 .aviso--erro { background: var(--erro-claro); color: var(--erro); }
 .aviso--espera { background: var(--laranja-claro); color: var(--texto-laranja); }
 
 .grupo { display: grid; gap: 12px; }
+.grupo h2::first-letter { text-transform: uppercase; }
 
 .esqueleto { height: 132px; border-radius: var(--raio); background: #dfe8ee; animation: pulsar 1.4s ease-in-out infinite; }
 @keyframes pulsar { 50% { opacity: 0.5; } }

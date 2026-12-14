@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { LogOut } from 'lucide-react';
 import { useLoad } from '../hooks.js';
 import { useSession } from '../session.jsx';
-import EventCard from '../components/EventCard.jsx';
+import EventSection from '../components/EventSection.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { Empty, ErrorMessage, Loading } from '../components/States.jsx';
 
@@ -19,19 +19,14 @@ function MyEvents() {
 
   return (
     <div className="pagina">
-      {GRUPOS.map(({ tipo, titulo }) => {
-        const doGrupo = marcacoes.filter((m) => m.tipo === tipo);
-        return doGrupo.length > 0 && (
-          <section key={tipo} className="grupo">
-            <h2>{titulo}</h2>
-            {doGrupo.map(({ evento }) => <EventCard key={evento._id} evento={evento} />)}
-          </section>
-        );
-      })}
+      {GRUPOS.map(({ tipo, titulo }) => (
+        <EventSection key={tipo} titulo={titulo}
+          eventos={marcacoes.filter((m) => m.tipo === tipo).map((m) => m.evento)} />
+      ))}
       {marcacoes.length === 0 && (
         <Empty titulo="Ainda não marcaste eventos">
           <p>Quando marcares "Vou" ou "Tenho interesse", o evento aparece aqui.</p>
-          <Link to="/" className="botao botao--principal">Ver o feed</Link>
+          <Link to="/agenda" className="botao botao--principal">Ver a agenda</Link>
         </Empty>
       )}
     </div>

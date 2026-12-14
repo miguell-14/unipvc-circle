@@ -5,6 +5,7 @@ import { ErrorMessage, Loading } from './components/States.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import FeedPage from './pages/FeedPage.jsx';
+import AgendaPage from './pages/AgendaPage.jsx';
 import EventPage from './pages/EventPage.jsx';
 import OrganizationsPage from './pages/OrganizationsPage.jsx';
 import OrganizationPage from './pages/OrganizationPage.jsx';
@@ -44,6 +45,7 @@ export default function App() {
       <Route path="/registar" element={<RegisterPage />} />
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/agenda" element={<AgendaPage />} />
         <Route path="/evento/:id" element={<EventPage />} />
         <Route path="/organizacoes" element={<OrganizationsPage />} />
         <Route path="/organizacao/:id" element={<OrganizationPage />} />
