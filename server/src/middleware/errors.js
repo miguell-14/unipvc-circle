@@ -1,4 +1,23 @@
 const mongoose = require('mongoose');
+const HttpError = require('../utils/httpError');
+
+// Mensagens dos índices únicos, por campo.
+const REPETIDO = {
+  email: 'Já existe uma conta com este email.',
+  nome: 'Já existe uma organização com este nome.',
+  dono: 'Esta conta já tem uma organização.',
+};
+
+// Junta a mensagem de cada campo que falhou a validação do modelo.
+function validationDetails(err) {
+  const detalhes = {};
+  for (const [campo, e] of Object.entries(err.errors)) {
+    // Um valor do tipo errado (por exemplo uma data que não é uma data) traz
+    // uma mensagem técnica em inglês do Mongoose, que trocamos por esta.
+    detalhes[campo] = e instanceof mongoose.Error.CastError ? 'Valor inválido.' : e.message;
+  }
+  return detalhes;
+}
 
 // Caminhos /api que não existem: 404 em JSON.
 // Sem isto, o Express respondia com uma página HTML de erro.
@@ -12,12 +31,15 @@ function notFound(req, res) {
 // função tem 4 parâmetros, por isso o "next" tem de ficar mesmo sem uso.
 // eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
+  // Erros lançados por nós, já com o código e a mensagem certos.
+  if (err instanceof HttpError) {
+    return res.status(err.status).json({ erro: err.message });
+  }
+
   // Falhou uma validação do modelo (required, enum, maxlength...):
   // 400 com a mensagem de cada campo.
   if (err instanceof mongoose.Error.ValidationError) {
-    const detalhes = {};
-    for (const [campo, e] of Object.entries(err.errors)) detalhes[campo] = e.message;
-    return res.status(400).json({ erro: 'Dados inválidos.', detalhes });
+    return res.status(400).json({ erro: 'Dados inválidos.', detalhes: validationDetails(err) });
   }
 
   // Id mal formado, por exemplo /events/abc.
@@ -28,9 +50,7 @@ function errorHandler(err, req, res, next) {
   // Índice único violado: o MongoDB recusa com o código 11000.
   if (err.code === 11000) {
     const campo = Object.keys(err.keyValue || {})[0];
-    const erro =
-      campo === 'email' ? 'Já existe uma conta com este email.' : `Já existe um registo com este ${campo}.`;
-    return res.status(409).json({ erro });
+    return res.status(409).json({ erro: REPETIDO[campo] || 'Este registo já existe.' });
   }
 
   // Corpo do pedido com JSON mal escrito (o express.json() não o conseguiu ler).
@@ -44,4 +64,4 @@ function errorHandler(err, req, res, next) {
   res.status(500).json({ erro: 'Erro interno do servidor.' });
 }
 
-module.exports = { notFound, errorHandler };
+module.exports = { notFound, errorHandler, validationDetails };

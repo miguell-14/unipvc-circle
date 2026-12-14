@@ -1,11 +1,17 @@
 const { verifyToken } = require('../utils/token');
 
-// Exige um token válido no cabeçalho "Authorization: Bearer <token>".
+// Lê o token do cabeçalho "Authorization: Bearer <token>". Sem token, dá null.
+function readToken(req) {
+  const [tipo, token] = (req.headers.authorization || '').split(' ');
+  return tipo === 'Bearer' && token ? token : null;
+}
+
+// Exige um token válido.
 // Sem token, ou com um token inválido ou expirado: 401.
 // Se estiver tudo bem, guarda { id, papel } em req.user para as rotas usarem.
 function requireAuth(req, res, next) {
-  const [tipo, token] = (req.headers.authorization || '').split(' ');
-  if (tipo !== 'Bearer' || !token) {
+  const token = readToken(req);
+  if (!token) {
     return res.status(401).json({ erro: 'É preciso iniciar sessão.' });
   }
   try {
@@ -18,6 +24,23 @@ function requireAuth(req, res, next) {
   } catch {
     return res.status(401).json({ erro: 'Sessão inválida ou expirada. Inicia sessão outra vez.' });
   }
+}
+
+// Para rotas públicas que mostram mais alguma coisa a quem tem sessão iniciada
+// (por exemplo, se já marcou "Vou"). Com um token válido preenche req.user; sem
+// token, ou com um token expirado, segue como visitante. Assim uma sessão
+// antiga não impede ninguém de abrir uma página pública.
+function optionalAuth(req, res, next) {
+  const token = readToken(req);
+  if (token) {
+    try {
+      const { id, papel } = verifyToken(token);
+      req.user = { id, papel };
+    } catch {
+      // Token inválido: fica sem req.user, como um visitante.
+    }
+  }
+  next();
 }
 
 // Só deixa passar os papéis indicados; os outros recebem 403.
@@ -33,4 +56,4 @@ function requireRole(...papeis) {
   };
 }
 
-module.exports = { requireAuth, requireRole };
+module.exports = { requireAuth, optionalAuth, requireRole };

@@ -2,6 +2,7 @@ const express = require('express');
 const { User } = require('../models');
 const { validatePassword, hashPassword, checkPassword } = require('../utils/password');
 const { signToken } = require('../utils/token');
+const { validationDetails } = require('../middleware/errors');
 const asyncHandler = require('../utils/asyncHandler');
 
 const router = express.Router();
@@ -21,11 +22,8 @@ router.post(
     // Juntamos todos os erros numa só resposta, para o formulário os poder
     // mostrar ao mesmo tempo: os do modelo (nome, email, papel) e os da
     // palavra-passe. O passwordHash fica de fora porque ainda não existe.
-    const detalhes = {};
     const erroModelo = user.validateSync(['nome', 'email', 'papel']);
-    if (erroModelo) {
-      for (const [campo, e] of Object.entries(erroModelo.errors)) detalhes[campo] = e.message;
-    }
+    const detalhes = erroModelo ? validationDetails(erroModelo) : {};
     if (user.papel === 'admin') {
       detalhes.papel = 'Não é possível criar contas de admin pelo registo.';
     }
