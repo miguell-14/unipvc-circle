@@ -50,8 +50,21 @@ app.use('/api/v1/feed', require('./routes/feed'));
 // Qualquer outro caminho /api responde 404 em JSON
 app.use('/api', notFound);
 
-// O servidor também serve a página de teste de client/ (um só URL, sem CORS)
-app.use(express.static(path.join(__dirname, '..', '..', 'client')));
+// O servidor também serve o frontend (um só URL, sem CORS). A pasta dist/ é
+// criada por "npm run build" dentro de client/.
+const DIST = path.join(__dirname, '..', '..', 'client', 'dist');
+app.use(express.static(DIST));
+
+// Caminhos como /agenda ou /evento/123 só existem no React Router. Quando
+// alguém recarrega a página ou abre um desses links, devolvemos sempre o
+// index.html e o React mostra o ecrã certo. Os /api já foram tratados acima.
+app.get('*', (req, res) => {
+  res.sendFile(path.join(DIST, 'index.html'), (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).send('Falta construir o frontend: corre "npm run build" dentro de client/.');
+    }
+  });
+});
 
 // Tratamento de erros: tem de ser o último app.use
 app.use(errorHandler);

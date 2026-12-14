@@ -1,0 +1,46 @@
+// Todos os pedidos à API passam por aqui: junta o token, converte o JSON e
+// transforma as respostas de erro em exceções.
+
+const CHAVE = 'circle.token';
+
+export const readToken = () => localStorage.getItem(CHAVE);
+export const saveToken = (token) => localStorage.setItem(CHAVE, token);
+export const removeToken = () => localStorage.removeItem(CHAVE);
+
+// O session.jsx regista aqui o que fazer quando o token deixa de ser aceite.
+let sessaoExpirada = () => {};
+export const onSessionExpired = (fn) => { sessaoExpirada = fn; };
+
+// "detalhes" tem a mensagem de cada campo, quando o erro é de validação.
+export class ApiError extends Error {
+  constructor(status, { erro, detalhes = {} }) {
+    super(erro);
+    this.status = status;
+    this.detalhes = detalhes;
+  }
+}
+
+// api('/events')
+// api('/events', { metodo: 'POST', corpo: { titulo: '...' } })
+export async function api(caminho, { metodo = 'GET', corpo } = {}) {
+  const token = readToken();
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (corpo) headers['Content-Type'] = 'application/json';
+
+  let res;
+  try {
+    res = await fetch(`/api/v1${caminho}`, { method: metodo, headers, body: corpo && JSON.stringify(corpo) });
+  } catch {
+    throw new ApiError(0, { erro: 'Sem ligação ao servidor. Confirma a tua internet e tenta outra vez.' });
+  }
+
+  // Se o servidor estiver em baixo, o Render responde com uma página HTML.
+  const json = await res.json().catch(() => ({ erro: 'O servidor não está a responder. Tenta daqui a pouco.' }));
+  if (!res.ok) {
+    // 401 com token: a sessão expirou. (Sem token, é um login falhado.)
+    if (res.status === 401 && token) sessaoExpirada();
+    throw new ApiError(res.status, json);
+  }
+  return json;
+}
