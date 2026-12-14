@@ -8,6 +8,13 @@ async function findEvent(id) {
   return evento;
 }
 
+// Uma organização só mexe nos seus eventos e só envia avisos sobre eles.
+function assertOwner(evento, organizacao) {
+  if (!evento.organizacao.equals(organizacao._id)) {
+    throw new HttpError(403, 'Este evento é de outra organização.');
+  }
+}
+
 // Passa uma lista de eventos para o formato que a API devolve em todo o lado:
 // com a organização preenchida, as contagens e a marcação de quem fez o pedido.
 // "user" é o req.user; nas rotas públicas pode não existir.
@@ -52,4 +59,4 @@ async function listEvents(filtro, { ordem, limite, saltar = 0, user }) {
   };
 }
 
-module.exports = { findEvent, formatEvents, formatEvent, listEvents };
+module.exports = { findEvent, assertOwner, formatEvents, formatEvent, listEvents };

@@ -46,6 +46,8 @@ app.use('/api/v1/users', require('./routes/users'));
 app.use('/api/v1/organizations', require('./routes/organizations'));
 app.use('/api/v1/events', require('./routes/events'));
 app.use('/api/v1/feed', require('./routes/feed'));
+app.use('/api/v1/announcements', require('./routes/announcements'));
+app.use('/api/v1/notifications', require('./routes/notifications'));
 app.use('/api/v1', require('./routes/comments')); // tem dois caminhos: /events/:id/comments e /comments/:id
 
 // Qualquer outro caminho /api responde 404 em JSON

@@ -49,7 +49,9 @@ function emitToUsers(ids, nome, dados) {
   // gente. Sem esta linha, o evento de uma organização sem seguidores
   // aparecia a todos os utilizadores ligados.
   if (ids.length === 0) return;
-  io.to(ids.map((id) => `user:${id}`)).emit(nome, dados);
+  // O "?." é para o npm run seed: ele cria notificações sem ter um servidor a
+  // correr, e nesse caso não há ninguém ligado.
+  io?.to(ids.map((id) => `user:${id}`)).emit(nome, dados);
 }
 
 // Envia a quem tem a página deste evento aberta.

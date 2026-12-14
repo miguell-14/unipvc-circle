@@ -2,7 +2,7 @@ const express = require('express');
 const { Event, Attendance } = require('../models');
 const { requireAuth, optionalAuth, requireRole } = require('../middleware/auth');
 const { requireOrganization, requireValidated } = require('../middleware/organization');
-const { findEvent, formatEvent, listEvents } = require('../services/events');
+const { findEvent, assertOwner, formatEvent, listEvents } = require('../services/events');
 const { notifyNewEvent, notifyChangedEvent, notifyCancelledEvent } = require('../services/notifications');
 const { readOption, readDate, readId, readLimit, readPage } = require('../utils/query');
 const asyncHandler = require('../utils/asyncHandler');
@@ -18,12 +18,6 @@ const CAMPOS = ['titulo', 'descricao', 'categoria', 'inicio', 'fim', 'local', 'i
 // As listas de opções vêm do modelo, para não as escrever duas vezes.
 const CATEGORIAS = Event.schema.path('categoria').enumValues;
 const ESTADOS = Event.schema.path('estado').enumValues;
-
-function assertOwner(evento, organizacao) {
-  if (!evento.organizacao.equals(organizacao._id)) {
-    throw new HttpError(403, 'Este evento é de outra organização.');
-  }
-}
 
 // Um evento cancelado ou que já terminou fica como está: não se edita, não se
 // cancela e não aceita "Vou".
