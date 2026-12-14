@@ -118,6 +118,8 @@ async function main() {
   verifica('não se segue uma organização pendente -> 404', r.status === 404, r);
   r = await pedido('GET', '/organizations?estado=pendente', { token: admin.token });
   verifica('o admin vê as pendentes', r.json.length === 1 && r.json[0]._id === orgA._id, r);
+  verifica('... com o nome e o email de quem pediu, e mais nada',
+    r.json[0].dono?.email === 'contaa@teste.test' && Object.keys(r.json[0].dono).sort().join() === '_id,email,nome', r);
   r = await pedido('GET', '/organizations?estado=pendente', { token: ana.token });
   verifica('para um estudante, "estado" é ignorado', r.json.length === 0, r);
 
@@ -145,6 +147,9 @@ async function main() {
   await validar(orgB._id, 'validada', admin);
   r = await pedido('GET', '/organizations?tipo=associacao');
   verifica('filtrar por tipo', r.json.length === 1 && r.json[0].nome === 'Associação B', r);
+  const listas = await Promise.all([undefined, ana.token, contaA.token].map((token) => pedido('GET', '/organizations', { token })));
+  verifica('visitantes, estudantes e organizações só recebem o id do dono',
+    listas.every((l) => l.json.length === 2 && l.json.every((org) => typeof org.dono === 'string')), listas.map((l) => l.json));
 
   console.log('\nEventos');
   const publicar = (conta, dados) => pedido('POST', '/events', { token: conta.token, corpo: evento(dados) });

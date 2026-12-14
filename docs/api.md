@@ -81,7 +81,7 @@ Todos os erros têm o mesmo formato:
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
 | GET | `/organizations` | público | Query opcional: `tipo` (`nucleo` ou `associacao`) | 200 `[organization]`, só as validadas. **Já implementada** |
-| GET | `/organizations?estado=pendente` | `admin` | Query: `estado` (`pendente`, `validada` ou `rejeitada`) | 200 `[organization]` nesse estado. Sem papel `admin`, `estado` é ignorado. **Já implementada** |
+| GET | `/organizations?estado=pendente` | `admin` | Query: `estado` (`pendente`, `validada` ou `rejeitada`) | 200 `[organization]` nesse estado, com `dono` preenchido (`nome`, `email`). Sem papel `admin`, `estado` é ignorado. **Já implementada** |
 | GET | `/organizations/mine` | `organizacao` | — | 200 `organization` do utilizador, em qualquer estado. 404 se ainda não criou nenhuma. **Já implementada** |
 | GET | `/organizations/:id` | público (token opcional) | — | 200 `organization` com `seguidores` (número) e `aSeguir` (`true`/`false`; sempre `false` sem token). 404 se não estiver validada, exceto para o dono e o admin. **Já implementada** |
 | POST | `/organizations` | `organizacao` | `{ nome, descricao?, tipo, logotipo? }` | 201 `organization` com `estadoValidacao: "pendente"`. 409 se o utilizador já tem uma organização ou se o nome já existe. **Já implementada** |
@@ -90,6 +90,7 @@ Todos os erros têm o mesmo formato:
 
 - Cada conta `organizacao` gere no máximo uma organização (índice único em `dono`). Por isso as rotas de eventos e avisos descobrem a organização a partir do token.
 - `logotipo` é um link `https://`. Para o tirar, envia-se `""`.
+- Em `GET /organizations`, o admin recebe o nome e o email do `dono`, para saber quem pede a validação. Os outros recebem só o id, porque o email é um dado pessoal.
 - Uma organização rejeitada pode corrigir os dados e volta a ficar `pendente`, para o admin a ver outra vez. Sem isto ficava num beco sem saída, porque a conta não pode criar uma segunda.
 - **Registo de uma organização** (opção "Sou uma organização"): o frontend faz `POST /auth/register` com `papel: "organizacao"` e, com o token recebido, `POST /organizations`.
 - No Express, `/organizations/mine` tem de ser declarada **antes** de `/organizations/:id`. Caso contrário, o Express trata `mine` como se fosse um id.
