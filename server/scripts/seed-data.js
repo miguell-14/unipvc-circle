@@ -161,4 +161,11 @@ const comentarios = [
   { email: 'marealta@demo.test', evento: 'Festa Maré Alta', texto: 'Há, do lado direito da entrada.' },
 ];
 
-module.exports = { estudantes, organizacoes, eventos, seguidas, marcacoes, comentarios };
+// Avisos das organizações, por ordem. Sem "evento", o aviso é geral.
+const avisos = [
+  { organizacao: 'Núcleo Byte', texto: 'Procuramos novos membros. Aparece na sala do núcleo às quartas, entre as 14h e as 16h.' },
+  { organizacao: 'Associação Maré Alta', evento: 'Festa Maré Alta', texto: 'O bengaleiro custa 1 €. Traz moedas.' },
+  { organizacao: 'Núcleo Byte', evento: 'Noite de jogos de tabuleiro', texto: 'As portas abrem meia hora mais cedo, às 20h30.' },
+];
+
+module.exports = { estudantes, organizacoes, eventos, seguidas, marcacoes, comentarios, avisos };

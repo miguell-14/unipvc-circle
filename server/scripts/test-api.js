@@ -1,5 +1,5 @@
-// Testa organizações, eventos, seguir, "Vou", feed, comentários e tempo real de
-// ponta a ponta.
+// Testa organizações, eventos, seguir, "Vou", feed, notificações, avisos,
+// comentários e tempo real de ponta a ponta.
 // Uso, dentro de server/:  npm run test:api
 //
 // Não precisa de outro terminal: arranca o seu próprio servidor, na porta 3999,
@@ -348,6 +348,97 @@ async function main() {
   const guardadas = await Notification.find({ destinatario: ana.id }).populate('referencia');
   verifica('as notificações ficam guardadas e apontam para o evento',
     guardadas.length === 3 && guardadas.every((n) => n.referencia?.titulo === 'Concerto acústico'), guardadas.length);
+
+  console.log('\nNotificações');
+  const notificacoes = async (quem, query = '') => (await pedido('GET', `/notifications${query}`, { token: quem.token })).json;
+  const marcarLida = (quem, n) => pedido('PATCH', `/notifications/${n._id}/read`, { token: quem.token });
+  const tipos = (resposta) => resposta.notificacoes.map((n) => n.tipo).join();
+
+  r = await pedido('GET', '/notifications');
+  verifica('ver as notificações sem token -> 401', r.status === 401, r);
+  const daAna = await notificacoes(ana);
+  verifica('cada um vê as suas, da mais recente para a mais antiga, e quantas estão por ler',
+    tipos(daAna) === 'evento_cancelado,evento_alterado,evento_novo' && daAna.naoLidas === 3 && daAna.temMais === false, daAna);
+  const n1 = await notificacoes(ana, '?limite=2');
+  const n2 = await notificacoes(ana, `?limite=2&antes=${n1.notificacoes[1].createdAt}`);
+  verifica('carregar mais com "antes"; o número conta sempre todas',
+    tipos(n1) === 'evento_cancelado,evento_alterado' && n1.temMais === true && n1.naoLidas === 3 &&
+    tipos(n2) === 'evento_novo' && n2.temMais === false && n2.naoLidas === 3, [n1, n2]);
+  r = await marcarLida(rui, daAna.notificacoes[0]);
+  verifica('marcar a de outra pessoa -> 404, e continua por ler', r.status === 404 && (await notificacoes(ana)).naoLidas === 3, r);
+  r = await marcarLida(ana, daAna.notificacoes[0]);
+  verifica('marcar como lida -> 200, e o número desce', r.json.lida === true && (await notificacoes(ana)).naoLidas === 2, r);
+  r = await marcarLida(ana, daAna.notificacoes[0]);
+  verifica('marcar outra vez dá o mesmo resultado', r.status === 200 && (await notificacoes(ana)).naoLidas === 2, r);
+  r = await marcarLida(ana, { _id: 'abc' });
+  verifica('id mal formado -> 400', r.status === 400, r);
+  r = await pedido('PATCH', '/notifications/read-all', { token: ana.token });
+  verifica('marcar todas -> só as da Ana; as do Rui ficam por ler',
+    r.json.atualizadas === 2 && (await notificacoes(ana)).naoLidas === 0 && (await notificacoes(rui)).naoLidas === 2, r);
+
+  console.log('\nAvisos');
+  const avisar = (quem, corpo) => pedido('POST', '/announcements', { token: quem.token, corpo });
+  const avisos = async (query = '') => (await pedido('GET', `/announcements${query}`)).json;
+  const inicios = (resposta) => resposta.avisos.map((a) => a.texto.split(' ')[0]).join(); // a primeira palavra de cada um
+
+  r = await pedido('POST', '/announcements', { corpo: { texto: 'Olá' } });
+  verifica('enviar um aviso sem token -> 401', r.status === 401, r);
+  r = await avisar(ana, { texto: 'Olá' });
+  verifica('um estudante não envia avisos -> 403', r.status === 403, r);
+  const contaC = await registar('ContaC', 'organizacao');
+  await pedido('POST', '/organizations', { token: contaC.token, corpo: { nome: 'Núcleo C', tipo: 'nucleo' } });
+  r = await avisar(contaC, { texto: 'Olá' });
+  verifica('uma organização por validar também não -> 403', r.status === 403, r);
+  r = await avisar(contaA, { texto: '   ' });
+  verifica('aviso só com espaços -> 400', r.status === 400 && 'texto' in r.json.detalhes, r);
+  r = await avisar(contaA, { texto: 'a'.repeat(1001) });
+  verifica('aviso com mais de 1000 caracteres -> 400', r.status === 400 && 'texto' in r.json.detalhes, r);
+  r = await avisar(contaA, { texto: 'Olá', evento: torneio._id });
+  verifica('aviso sobre um evento de outra organização -> 403', r.status === 403, r);
+  r = await avisar(contaA, { texto: 'Olá', evento: new mongoose.Types.ObjectId() });
+  verifica('aviso sobre um evento que não existe -> 404', r.status === 404, r);
+  r = await avisar(contaA, { texto: 'Olá', evento: { $ne: null } });
+  verifica('injeção NoSQL no evento -> 400', r.status === 400 && 'evento' in r.json.detalhes, r);
+  verifica('nenhum destes pedidos criou um aviso', inicios(await avisos()) === '', await avisos());
+
+  // A Ana segue a organização A e marcou a festa. O Rui só marcou a festa.
+  limpar();
+  const partida = Date.now();
+  r = await avisar(contaA, { texto: 'Abriram as inscrições para a direção.', organizacao: orgB._id });
+  verifica('aviso geral -> 201, com a organização do token e não a do corpo',
+    r.status === 201 && r.json.organizacao.nome === 'Núcleo A' && r.json.evento === null, r);
+  await espera(300);
+  const [chegou] = recebeu(sAna, 'notification:new');
+  verifica(`quem segue recebe-o em menos de 2 s (${chegou ? chegou.hora - partida : '?'} ms)`,
+    chegou && chegou.hora - partida < 2000 && chegou.dados.texto === 'Núcleo A: Abriram as inscrições para a direção.', sAna.recebidos);
+  verifica('quem não segue não recebe nada', sRui.recebidos.length === 0, sRui.recebidos);
+  limpar();
+  const comprido = `Mudámos para a cantina. ${'Tragam casaco. '.repeat(40)}`.trim();
+  await avisar(contaA, { texto: comprido, evento: festa._id });
+  await espera(300);
+  verifica('aviso sobre um evento: quem segue e marcou recebe um só, e quem só marcou também recebe',
+    recebeu(sAna, 'notification:new').length === 1 && recebeu(sRui, 'notification:new').length === 1, [sAna.recebidos, sRui.recebidos]);
+  const doRui = recebeu(sRui, 'notification:new')[0]?.dados;
+  verifica('a notificação diz qual é o evento e corta um texto comprido (300)',
+    doRui?.texto.startsWith('Núcleo A, sobre "Festa de Natal": Mudámos') && doRui.texto.length === 300, doRui);
+  r = await pedido('GET', `/announcements/${doRui?.referencia}`);
+  verifica('... e leva ao aviso, com o texto completo',
+    r.json.texto === comprido && r.json.evento?.titulo === 'Festa de Natal', r);
+  verifica('o número de não lidas da Ana subiu para 2', (await notificacoes(ana)).naoLidas === 2, await notificacoes(ana));
+
+  await avisar(contaB, { texto: 'Inscrições até sexta.', evento: torneio._id });
+  const primeiros = await avisos('?limite=2');
+  const ultimos = await avisos(`?limite=2&antes=${primeiros.avisos[1].createdAt}`);
+  verifica('a lista é pública, do mais recente para o mais antigo, com "antes"',
+    inicios(primeiros) === 'Inscrições,Mudámos' && primeiros.temMais === true &&
+    inicios(ultimos) === 'Abriram' && ultimos.temMais === false, [primeiros, ultimos]);
+  verifica('filtrar por organização e por evento',
+    inicios(await avisos(`?organizacao=${orgA._id}`)) === 'Mudámos,Abriram' &&
+    inicios(await avisos(`?evento=${torneio._id}`)) === 'Inscrições', await avisos());
+  r = await pedido('GET', '/announcements?evento[$ne]=x');
+  verifica('injeção NoSQL na query -> 400', r.status === 400, r);
+  r = await pedido('GET', `/announcements/${new mongoose.Types.ObjectId()}`);
+  verifica('aviso que não existe -> 404', r.status === 404, r);
 
   console.log('\nComentários');
   const comentar = (quem, ev, texto) =>
