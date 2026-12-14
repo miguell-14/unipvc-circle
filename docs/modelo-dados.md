@@ -33,6 +33,7 @@ erDiagram
         string nome UK
         string descricao
         string tipo "nucleo ou associacao"
+        string logotipo "link https, opcional"
         string estadoValidacao "pendente, validada ou rejeitada"
         ObjectId dono FK "User, único"
     }
@@ -42,8 +43,9 @@ erDiagram
         string descricao
         string categoria "festas, desporto, cultura ou academico"
         date inicio
-        date fim "opcional, depois do início"
+        date fim "depois do início"
         string local
+        string imagem "link https, opcional"
         ObjectId organizacao FK
         string estado "ativo ou cancelado"
         string motivoCancelamento "obrigatório se cancelado"
@@ -79,7 +81,7 @@ erDiagram
         string tipo
         ObjectId referencia FK "Event, Announcement ou Organization"
         string modeloReferencia "nome do modelo referido"
-        string texto "pronto a mostrar"
+        string texto "pronto a mostrar, até 300 caracteres"
         boolean lida
         date createdAt
     }
@@ -94,7 +96,7 @@ Todos os modelos têm `createdAt` e `updatedAt`, preenchidos pelo Mongoose (`tim
 - **User → Organization (1 para 0 ou 1):** uma conta com papel `organizacao` gere no máximo uma organização (índice único em `dono`).
 - **Follow e Attendance** são tabelas de ligação de relações muitos-para-muitos: um estudante segue muitas organizações e uma organização tem muitos seguidores; um estudante marca muitos eventos e um evento é marcado por muitos estudantes. Attendance guarda ainda o `tipo` (`vou` ou `interesse`).
 - **Announcement → Event (0 ou 1):** um aviso pode ser geral da organização ou dizer respeito a um evento dela.
-- **Notification → Event, Announcement ou Organization:** a notificação aponta para um destes, conforme o tipo (`evento_novo` e `evento_cancelado` apontam para o evento, `aviso` para o aviso, `organizacao_validada` e `organizacao_rejeitada` para a organização). O campo `modeloReferencia` diz qual é o modelo, e o `refPath` do Mongoose usa-o para que o `populate('referencia')` funcione.
+- **Notification → Event, Announcement ou Organization:** a notificação aponta para um destes, conforme o tipo (`evento_novo`, `evento_alterado` e `evento_cancelado` apontam para o evento, `aviso` para o aviso, `organizacao_validada` e `organizacao_rejeitada` para a organização). O campo `modeloReferencia` diz qual é o modelo, e o `refPath` do Mongoose usa-o para que o `populate('referencia')` funcione.
 
 ## Porque é que usamos coleções separadas
 
@@ -141,4 +143,4 @@ Guardados sem acentos e em minúsculas. O frontend trata dos rótulos ("Académi
 | `Event.categoria` | `festas`, `desporto`, `cultura`, `academico` |
 | `Event.estado` | `ativo`, `cancelado` |
 | `Attendance.tipo` | `vou`, `interesse` |
-| `Notification.tipo` | `evento_novo`, `evento_cancelado`, `aviso`, `organizacao_validada`, `organizacao_rejeitada` |
+| `Notification.tipo` | `evento_novo`, `evento_alterado`, `evento_cancelado`, `aviso`, `organizacao_validada`, `organizacao_rejeitada` |

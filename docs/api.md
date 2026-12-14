@@ -14,13 +14,14 @@ O modelo de dados está em [modelo-dados.md](modelo-dados.md) e os esquemas em `
 - **Nomes dos campos:** são os dos modelos (`titulo`, `inicio`, `organizacao`...). Todos os documentos trazem também `_id`, `createdAt`, `updatedAt` e `__v` (versão interna do Mongoose, que o frontend ignora).
 - **Coluna "Resposta":** `event` é um documento Event em JSON e `[event]` é uma lista deles. "Preenchida" quer dizer que a referência vem com os dados do outro documento (`populate`) e não só com o id. Há exemplos completos em [Exemplos de respostas](#exemplos-de-respostas), que o frontend pode usar como dados falsos.
 - **Query:** os parâmetros de query aparecem na coluna "Corpo do pedido", porque esses pedidos não têm corpo.
+- **Listas longas:** eventos, feed e comentários vêm aos poucos. A resposta traz `temMais` (`true` se ainda houver mais) e `limite` diz quantos vêm de cada vez (20 por omissão, máximo 50).
 
 ### Papéis
 
 | Na coluna "Papel" | Quem pode fazer o pedido |
 |---|---|
 | público | qualquer pessoa, sem token |
-| público (token opcional) | qualquer pessoa; com token, a resposta inclui dados do próprio (`aSeguir`, `minhaPresenca`) |
+| público (token opcional) | qualquer pessoa; com token, a resposta inclui dados do próprio (`aSeguir`, `minhaPresenca`). Um token inválido ou expirado conta como não ter token, para as páginas públicas abrirem sempre |
 | autenticado | qualquer utilizador com token válido |
 | `estudante`, `organizacao`, `admin` | só utilizadores com esse papel |
 | `organizacao` (dona) | papel `organizacao` e dono do recurso: da organização, ou da organização que publicou o evento |
@@ -33,11 +34,11 @@ O modelo de dados está em [modelo-dados.md](modelo-dados.md) e os esquemas em `
 | 200 | pedido bem-sucedido |
 | 201 | recurso criado (POST) |
 | 204 | bem-sucedido, sem corpo na resposta |
-| 400 | corpo inválido (falha nas validações do modelo) ou id mal formado |
+| 400 | corpo inválido (falha nas validações do modelo), parâmetro de query inválido ou id mal formado |
 | 401 | sem token, token inválido ou expirado; email ou palavra-passe errados no login |
 | 403 | token válido mas sem permissão: papel errado, não é o dono, ou organização ainda não validada |
 | 404 | o recurso não existe |
-| 409 | conflito com o estado atual: email ou nome já usado, evento cancelado |
+| 409 | conflito com o estado atual: email ou nome já usado, evento cancelado ou já terminado |
 | 500 | erro inesperado no servidor |
 
 Todos os erros têm o mesmo formato:
@@ -83,11 +84,14 @@ Todos os erros têm o mesmo formato:
 | GET | `/organizations?estado=pendente` | `admin` | Query: `estado` (`pendente`, `validada` ou `rejeitada`) | 200 `[organization]` nesse estado. Sem papel `admin`, `estado` é ignorado |
 | GET | `/organizations/mine` | `organizacao` | — | 200 `organization` do utilizador, em qualquer estado. 404 se ainda não criou nenhuma. **Já implementada** |
 | GET | `/organizations/:id` | público (token opcional) | — | 200 `organization` com `seguidores` (número) e `aSeguir` (`true`/`false`; sempre `false` sem token). 404 se não estiver validada, exceto para o dono e o admin |
-| POST | `/organizations` | `organizacao` | `{ nome, descricao?, tipo }` | 201 `organization` com `estadoValidacao: "pendente"`. 409 se o utilizador já tem uma organização ou se o nome já existe |
-| PATCH | `/organizations/:id` | `organizacao` (dona) | `{ nome?, descricao? }` | 200 `organization` |
+| POST | `/organizations` | `organizacao` | `{ nome, descricao?, tipo, logotipo? }` | 201 `organization` com `estadoValidacao: "pendente"`. 409 se o utilizador já tem uma organização ou se o nome já existe |
+| PATCH | `/organizations/:id` | `organizacao` (dona) | `{ nome?, descricao?, logotipo? }` | 200 `organization`. Se estava `rejeitada`, volta a `pendente` |
 | PATCH | `/organizations/:id/validation` | `admin` | `{ estado }`: `validada` ou `rejeitada` | 200 `organization`. Notifica o dono (`organizacao_validada` ou `organizacao_rejeitada`) |
 
 - Cada conta `organizacao` gere no máximo uma organização (índice único em `dono`). Por isso as rotas de eventos e avisos descobrem a organização a partir do token.
+- `logotipo` é um link `https://`. Para o tirar, envia-se `""`.
+- Uma organização rejeitada pode corrigir os dados e volta a ficar `pendente`, para o admin a ver outra vez. Sem isto ficava num beco sem saída, porque a conta não pode criar uma segunda.
+- **Registo de uma organização** (opção "Sou uma organização"): o frontend faz `POST /auth/register` com `papel: "organizacao"` e, com o token recebido, `POST /organizations`.
 - No Express, `/organizations/mine` tem de ser declarada **antes** de `/organizations/:id`. Caso contrário, o Express trata `mine` como se fosse um id.
 
 ## Seguir organizações
@@ -105,24 +109,33 @@ Todos os erros têm o mesmo formato:
 
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
-| GET | `/events` | público (token opcional) | Query opcional: `categoria`, `organizacao`, `estado`, `desde`, `ate` | 200 `[event]` por ordem de `inicio`, com `organizacao` preenchida (`nome`, `tipo`) e `contagens: { vou, interesse }`. Sem `desde`, começa no início do dia de hoje |
-| GET | `/events/:id` | público (token opcional) | — | 200 `event` com `organizacao` preenchida, `contagens: { vou, interesse }` e `minhaPresenca` (`vou`, `interesse` ou `null`) |
-| POST | `/events` | `organizacao` (validada) | `{ titulo, descricao?, categoria, inicio, fim?, local }` | 201 `event`. Envia `event:new` aos seguidores e cria notificações `evento_novo`. 403 se a organização não estiver validada |
-| PATCH | `/events/:id` | `organizacao` (dona) | Qualquer parte de `{ titulo, descricao, categoria, inicio, fim, local }` | 200 `event`. 409 se o evento estiver cancelado |
-| POST | `/events/:id/cancel` | `organizacao` (dona) | `{ motivoCancelamento }` | 200 `event` com `estado: "cancelado"`. Notifica quem marcou "Vou" ou "Tenho interesse" (`evento_cancelado`). 409 se já estava cancelado |
+| GET | `/events` | público (token opcional) | Query opcional: `categoria`, `organizacao`, `estado`, `desde`, `ate`, `pagina`, `limite` | 200 `{ eventos: [event], temMais }` por ordem de `inicio`. Sem `desde`, só os que ainda não terminaram |
+| GET | `/events/:id` | público (token opcional) | — | 200 `event` |
+| POST | `/events` | `organizacao` (validada) | `{ titulo, descricao?, categoria, inicio, fim, local, imagem? }` | 201 `event`. Envia `event:new` aos seguidores e cria notificações `evento_novo`. 400 se `fim` já passou. 403 se a organização não estiver validada |
+| PATCH | `/events/:id` | `organizacao` (dona) | Qualquer parte de `{ titulo, descricao, categoria, inicio, fim, local, imagem }` | 200 `event`. Se mudar `inicio`, `fim` ou `local`, notifica quem marcou "Vou" ou "Tenho interesse" (`evento_alterado`). 409 se o evento estiver cancelado ou já tiver terminado |
+| POST | `/events/:id/cancel` | `organizacao` (dona) | `{ motivoCancelamento }` | 200 `event` com `estado: "cancelado"`. Notifica os seguidores da organização e quem marcou "Vou" ou "Tenho interesse" (`evento_cancelado`). 409 se já estava cancelado ou já terminou |
 
-- `GET /events` é a agenda com filtros. `categoria` aceita `festas`, `desporto`, `cultura` ou `academico`. `estado` aceita `ativo` ou `cancelado`; sem `estado`, vêm os dois (o frontend mostra os cancelados com o motivo).
+- Em todas as respostas, `event` traz `organizacao` preenchida (`nome`, `tipo`, `logotipo`), `contagens: { vou, interesse }` e `minhaPresenca` (`vou`, `interesse` ou `null`; sempre `null` sem token).
+- **Filtros:** `categoria` aceita `festas`, `desporto`, `cultura` ou `academico`. `estado` aceita `ativo` ou `cancelado`; sem `estado`, vêm os dois (o frontend mostra os cancelados com o motivo).
+- **Datas:** um evento entra na lista se decorrer em algum momento entre `desde` e `ate`, e não só se começar nesse intervalo. Assim, uma festa das 23h às 5h não desaparece da agenda à meia-noite.
+  - Um dia da agenda: `desde` é a meia-noite desse dia e `ate` a do dia seguinte.
+  - "A decorrer agora": `desde` e `ate` com a hora atual.
+  - Eventos passados: `desde` com uma data antiga e `ate` com a hora atual.
+- **Páginas:** `pagina` começa em 1. Se vier `temMais: true`, pede-se a seguinte.
+- `imagem` é um link `https://`. Para a tirar, envia-se `""`.
 - A organização do evento vem do token, nunca do corpo. O PATCH ignora `organizacao` e `estado`.
-- O PATCH deve carregar o evento, aplicar as alterações com `evento.set(...)` e gravar com `evento.save()`. Assim corre a validação de que `fim` é depois de `inicio`; com `findByIdAndUpdate` essa validação não teria acesso ao `inicio`.
+- O PATCH carrega o evento, aplica as alterações com `evento.set(...)` e grava com `evento.save()`. Assim corre a validação de que `fim` é depois de `inicio`; com `findByIdAndUpdate` essa validação não teria acesso ao `inicio`.
+- Corrigir o título ou a descrição não notifica ninguém: só a hora e o local mudam os planos de quem vai.
 - Cancelar é uma ação própria (`POST .../cancel`) e não um PATCH ao `estado`, porque tem regras próprias: o motivo é obrigatório, há notificações e não se pode anular o cancelamento. Não há `DELETE`: um evento cancelado continua visível.
+- Um evento cancelado ou já terminado fica como está: não se edita, não se cancela e não aceita "Vou".
 
 ## "Vou" e "Tenho interesse"
 
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
-| PUT | `/events/:id/attendance` | `estudante` | `{ tipo }`: `vou` ou `interesse` | 200 `{ minhaPresenca, contagens: { vou, interesse } }`. 409 se o evento estiver cancelado |
+| PUT | `/events/:id/attendance` | `estudante` | `{ tipo }`: `vou` ou `interesse` | 200 `{ minhaPresenca, contagens: { vou, interesse } }`. 409 se o evento estiver cancelado ou já tiver terminado |
 | DELETE | `/events/:id/attendance` | `estudante` | — | 200 `{ minhaPresenca: null, contagens: { vou, interesse } }` |
-| GET | `/users/me/attendances` | `estudante` | Query opcional: `tipo` (`vou` ou `interesse`) | 200 `[{ tipo, evento }]` com `evento` preenchido, por ordem de início do evento. É a "minha agenda" |
+| GET | `/users/me/attendances` | `estudante` | Query opcional: `tipo` (`vou` ou `interesse`) | 200 `[{ tipo, evento }]` com `evento` preenchido, por ordem de início. Só os que ainda não terminaram. É a "minha agenda" |
 
 - O `PUT` cria ou substitui (upsert): passar de "Tenho interesse" para "Vou" altera o mesmo registo. O índice único em (utilizador, evento) garante que nunca há dois registos.
 
@@ -130,20 +143,21 @@ Todos os erros têm o mesmo formato:
 
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
-| GET | `/feed` | `estudante` | Query opcional: `limite` (por omissão 20, máximo 50), `antes` (data) | 200 `[event]` das organizações seguidas que começam hoje ou depois, dos publicados mais recentemente para os mais antigos. Mesmo formato que `GET /events` |
+| GET | `/feed` | `estudante` | Query opcional: `limite` (por omissão 20, máximo 50), `antes` (data) | 200 `{ eventos: [event], temMais }` das organizações seguidas, só os que ainda não terminaram, dos publicados mais recentemente para os mais antigos |
 
 - O feed é ordenado por publicação (`createdAt`) e não por `inicio`, para bater certo com o tempo real: um `event:new` entra no topo da lista. Para ver os eventos por data, usa-se a agenda (`GET /events`).
-- Para carregar mais, o frontend envia em `antes` o `createdAt` do último evento que recebeu.
+- Para carregar mais, o frontend envia em `antes` o `createdAt` do último evento que recebeu. Aqui não usamos `pagina` porque a lista cresce em cima enquanto a pessoa lê: cada `event:new` empurrava os outros e a página seguinte repetia eventos.
 
 ## Comentários
 
 | Verbo | Caminho | Papel | Corpo do pedido | Resposta |
 |---|---|---|---|---|
-| GET | `/events/:id/comments` | público | — | 200 `[comment]` do mais antigo para o mais recente, com `autor` preenchido (`nome`, `papel`) |
+| GET | `/events/:id/comments` | público | Query opcional: `limite`, `antes` (data) | 200 `{ comentarios: [comment], temMais }`: os últimos comentários, do mais antigo para o mais recente, com `autor` preenchido (`nome`, `papel`) |
 | POST | `/events/:id/comments` | autenticado | `{ texto }`, de 1 a 500 caracteres | 201 `comment` com `autor` preenchido. Envia `comment:new` para a sala `event:ID` |
-| DELETE | `/comments/:id` | autor do comentário ou `admin` | — | 204 |
+| DELETE | `/comments/:id` | autor do comentário, `organizacao` dona do evento ou `admin` | — | 204. Envia `comment:deleted` para a sala `event:ID` |
 
 - Qualquer papel pode comentar, para a organização poder responder a perguntas no próprio evento.
+- Para ver comentários mais antigos, envia-se em `antes` o `createdAt` do primeiro comentário da lista, como no feed.
 
 ## Avisos
 
@@ -193,6 +207,7 @@ Formato exato do que a API vai devolver. Enquanto o backend não estiver pronto,
   "nome": "Núcleo de Informática",
   "descricao": "Núcleo dos estudantes de Engenharia Informática.",
   "tipo": "nucleo",
+  "logotipo": "https://exemplo.pt/logo-informatica.png",
   "estadoValidacao": "validada",
   "dono": "6750a1f2c3d4e5f6a7b8c902",
   "seguidores": 48,
@@ -202,7 +217,7 @@ Formato exato do que a API vai devolver. Enquanto o backend não estiver pronto,
 }
 ```
 
-**Evento** (cada elemento de `GET /events` e `GET /feed`, e o `event:new`):
+**Evento** (`GET /events/:id`, cada elemento de `eventos` em `GET /events` e `GET /feed`, e o `event:new`):
 
 ```json
 {
@@ -213,21 +228,24 @@ Formato exato do que a API vai devolver. Enquanto o backend não estiver pronto,
   "inicio": "2026-12-17T19:30:00.000Z",
   "fim": "2026-12-17T23:00:00.000Z",
   "local": "Cantina da ESTG",
+  "imagem": "https://exemplo.pt/cartaz-jantar.jpg",
   "organizacao": {
     "_id": "6750b2a3c4d5e6f7a8b9c012",
     "nome": "Núcleo de Informática",
-    "tipo": "nucleo"
+    "tipo": "nucleo",
+    "logotipo": "https://exemplo.pt/logo-informatica.png"
   },
   "estado": "ativo",
   "contagens": { "vou": 12, "interesse": 30 },
+  "minhaPresenca": "vou",
   "createdAt": "2026-12-03T15:20:00.000Z",
   "updatedAt": "2026-12-03T15:20:00.000Z"
 }
 ```
 
-`GET /events/:id` devolve o mesmo objeto e acrescenta `"minhaPresenca": "vou"` (ou `"interesse"`, ou `null`). Num evento cancelado, `estado` passa a `"cancelado"` e aparece `"motivoCancelamento"`. Sem `fim`, o campo não aparece.
+Num evento cancelado, `estado` passa a `"cancelado"` e aparece `"motivoCancelamento"`. Os campos opcionais que não foram preenchidos (`descricao`, `imagem`, `logotipo`) não aparecem.
 
-**Comentário** (`POST /events/:id/comments`, cada elemento de `GET /events/:id/comments`, e o `comment:new`):
+**Comentário** (`POST /events/:id/comments`, cada elemento de `comentarios` em `GET /events/:id/comments`, e o `comment:new`):
 
 ```json
 {
@@ -273,5 +291,19 @@ Não é REST, mas está ligado às rotas acima.
 | `event:new` | `user:ID` de cada seguidor | `POST /events` | `event`, no formato de `GET /events` |
 | `notification:new` | `user:ID` do destinatário | cada notificação criada | `notification` |
 | `comment:new` | `event:ID` | `POST /events/:id/comments` | `comment` com `autor` preenchido |
+| `comment:deleted` | `event:ID` | `DELETE /comments/:id` | `{ _id, evento }`, para o comentário sair do ecrã de quem está a ver |
 
 Um evento novo gera `event:new` (o feed acrescenta-o no topo) e também `notification:new` (o contador de notificações sobe). Objetivo: aparecer no feed em menos de 2 segundos.
+
+Quando chega um `notification:new` do tipo `evento_alterado` ou `evento_cancelado`, o frontend volta a pedir esse evento (o id está em `referencia`) para atualizar o que está no ecrã.
+
+## Diferenças face aos cartões do Trello
+
+Os cartões foram escritos antes desta tabela. Onde os verbos não coincidem, vale o que está aqui:
+
+| No cartão | Aqui | Porquê |
+|---|---|---|
+| `GET /auth/me` | `GET /users/me` | tudo o que é do próprio utilizador fica em `/users/me` |
+| `PUT /events/:id` e `PUT /organizations/:id` | `PATCH` | envia-se só o que muda; um `PUT` substituía o documento inteiro |
+| `PATCH /events/:id/cancel` | `POST /events/:id/cancel` | cancelar é uma ação com regras próprias, não uma edição |
+| `POST /organizations/:id/follow` | `PUT` | repetir o pedido não muda nada (idempotente) |

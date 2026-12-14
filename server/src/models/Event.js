@@ -28,9 +28,11 @@ const eventSchema = new mongoose.Schema(
       type: Date,
       required: [true, 'A data de início é obrigatória.'],
     },
-    // Opcional: há eventos sem hora de fim definida.
+    // Obrigatória: é com ela que se sabe que eventos estão "a decorrer agora"
+    // e quando é que um evento sai da agenda.
     fim: {
       type: Date,
+      required: [true, 'A data de fim é obrigatória.'],
       validate: {
         // Num validador, "this" é o documento quando se faz save() ou create().
         // Em updates (findByIdAndUpdate com runValidators), "this" não é o
@@ -47,6 +49,15 @@ const eventSchema = new mongoose.Schema(
       required: [true, 'O local é obrigatório.'],
       trim: true,
       maxlength: [150, 'O local tem no máximo 150 caracteres.'],
+    },
+    // Opcional. Guardamos só o link da imagem, não o ficheiro: o disco do
+    // Render é apagado a cada deploy. Tem de ser https porque o site também é,
+    // e o browser pode bloquear imagens http numa página https.
+    imagem: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'O link da imagem tem no máximo 500 caracteres.'],
+      match: [/^https:\/\/\S+$/, 'O link da imagem tem de começar por https://.'],
     },
     organizacao: {
       type: mongoose.Schema.Types.ObjectId,
