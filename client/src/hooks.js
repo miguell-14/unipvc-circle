@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { api } from './api.js';
 
 // Última resposta de cada caminho. Ao voltar atrás, o ecrã aparece logo com o
@@ -57,15 +58,31 @@ export function useNow(intervalo = 30000) {
   return agora;
 }
 
+// Devolve uma função que volta ao ecrã anterior. Quem abriu este por um link
+// (key 'default') não tem para onde voltar dentro da app: vai para o início.
+export function useGoBack() {
+  const navigate = useNavigate();
+  const { key } = useLocation();
+  return () => (key === 'default' ? navigate('/') : navigate(-1));
+}
+
 // Estado de um formulário: a enviar, erro geral e erro de cada campo.
 //   const { enviar, aEnviar, erro } = useForm(async (dados) => { ... });
 //   <form onSubmit={enviar}>
 export function useForm(fn) {
   const [aEnviar, setAEnviar] = useState(false);
   const [erro, setErro] = useState(null);
+  const form = useRef(null);
+
+  // Depois de um erro, leva a pessoa ao primeiro campo assinalado: num
+  // formulário comprido, ele pode estar fora do ecrã.
+  useEffect(() => {
+    if (erro) form.current.querySelector('[aria-invalid="true"]')?.focus();
+  }, [erro]);
 
   async function enviar(e) {
     e.preventDefault();
+    form.current = e.currentTarget;
     const dados = Object.fromEntries(new FormData(e.currentTarget));
     setAEnviar(true); // desativa o botão: dois toques não criam dois eventos
     setErro(null);

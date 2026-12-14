@@ -10,6 +10,10 @@ import EventPage from './pages/EventPage.jsx';
 import OrganizationsPage from './pages/OrganizationsPage.jsx';
 import OrganizationPage from './pages/OrganizationPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
+import ManagePage from './pages/ManagePage.jsx';
+import EditOrganizationPage from './pages/EditOrganizationPage.jsx';
+import EventFormPage from './pages/EventFormPage.jsx';
+import ValidatePage from './pages/ValidatePage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 // O ecrã inicial depende do papel de quem tem sessão iniciada.
@@ -17,7 +21,7 @@ function HomePage() {
   const { user } = useSession();
   if (!user) return <Navigate to="/entrar" replace />;
   if (user.papel === 'estudante') return <FeedPage />;
-  return <Navigate to="/perfil" replace />;
+  return <Navigate to={user.papel === 'admin' ? '/validar' : '/gerir'} replace />;
 }
 
 // Envolve as rotas que só fazem sentido com sessão iniciada (ou só para um
@@ -51,6 +55,15 @@ export default function App() {
         <Route path="/organizacao/:id" element={<OrganizationPage />} />
         <Route element={<RequireSession />}>
           <Route path="/perfil" element={<ProfilePage />} />
+        </Route>
+        <Route element={<RequireSession papel="organizacao" />}>
+          <Route path="/gerir" element={<ManagePage />} />
+          <Route path="/gerir/dados" element={<EditOrganizationPage />} />
+          <Route path="/gerir/evento/novo" element={<EventFormPage />} />
+          <Route path="/gerir/evento/:id" element={<EventFormPage />} />
+        </Route>
+        <Route element={<RequireSession papel="admin" />}>
+          <Route path="/validar" element={<ValidatePage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

@@ -33,7 +33,11 @@ router.get(
     if (tipo) filtro.tipo = tipo;
 
     // O collation ordena à portuguesa: sem ele, "Á" ficava depois de "Z".
-    res.json(await Organization.find(filtro).collation({ locale: 'pt' }).sort({ nome: 1 }));
+    const pesquisa = Organization.find(filtro).collation({ locale: 'pt' }).sort({ nome: 1 });
+    // O admin precisa de saber quem pede a validação. Para os outros, "dono"
+    // continua a ser só o id: o email é um dado pessoal.
+    if (req.user?.papel === 'admin') pesquisa.populate('dono', 'nome email');
+    res.json(await pesquisa);
   })
 );
 

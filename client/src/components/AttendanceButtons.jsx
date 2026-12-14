@@ -40,7 +40,7 @@ export default function AttendanceButtons({ evento, onChange }) {
   }
 
   return (
-    <div className="presenca">
+    <div className="barra">
       {BOTOES.map(({ tipo, texto, Icone }) => (
         <button key={tipo} type="button" className={`botao botao--${tipo}`} disabled={aEnviar}
           aria-pressed={evento.minhaPresenca === tipo} onClick={() => marcar(tipo)}>

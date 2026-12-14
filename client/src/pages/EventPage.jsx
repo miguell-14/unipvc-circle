@@ -1,10 +1,13 @@
+import { useRef } from 'react';
 import { Link, useParams } from 'react-router';
-import { CalendarDays, MapPin } from 'lucide-react';
+import { CalendarDays, MapPin, Pencil } from 'lucide-react';
 import { eventState, formatDay, formatHours, TIPOS } from '../format.js';
 import { useLoad, useNow } from '../hooks.js';
 import { useSocketEvent } from '../realtime.jsx';
 import { useSession } from '../session.jsx';
+import { useToast } from '../toast.jsx';
 import AttendanceButtons from '../components/AttendanceButtons.jsx';
+import CancelEventDialog from '../components/CancelEventDialog.jsx';
 import { EventImage, EventTags } from '../components/EventCard.jsx';
 import OrgAvatar from '../components/OrgAvatar.jsx';
 import PageHeader, { BackButton } from '../components/PageHeader.jsx';
@@ -15,6 +18,10 @@ export default function EventPage() {
   const { user } = useSession();
   const { dados: evento, erro, recarregar, setDados } = useLoad(`/events/${id}`);
   const agora = useNow();
+  const mostrar = useToast();
+  const dialogo = useRef(null);
+  // Só para as contas de organização: serve para saber se este evento é delas.
+  const { dados: minhaOrg } = useLoad(user?.papel === 'organizacao' ? '/organizations/mine' : null);
 
   // Se este evento mudar ou for cancelado enquanto está aberto, atualiza-o.
   useSocketEvent('notification:new', ({ referencia }) => {
@@ -33,6 +40,7 @@ export default function EventPage() {
   const { vou, interesse } = evento.contagens;
   const estado = eventState(evento, agora);
   const aberto = estado === 'futuro' || estado === 'decorrer';
+  const meu = minhaOrg?._id === evento.organizacao._id;
 
   return (
     <article className="detalhe">
@@ -78,6 +86,18 @@ export default function EventPage() {
 
       {aberto && (!user || user.papel === 'estudante') && (
         <AttendanceButtons evento={evento} onChange={(resposta) => setDados((atual) => ({ ...atual, ...resposta }))} />
+      )}
+      {aberto && meu && (
+        <>
+          <div className="barra">
+            <Link to={`/gerir/evento/${id}`} className="botao"><Pencil aria-hidden="true" />Editar</Link>
+            <button type="button" className="botao botao--perigo" onClick={() => dialogo.current.showModal()}>Cancelar evento</button>
+          </div>
+          <CancelEventDialog ref={dialogo} evento={evento} onCancel={(cancelado) => {
+            setDados(() => cancelado);
+            mostrar('Evento cancelado. Os avisos foram enviados.');
+          }} />
+        </>
       )}
     </article>
   );

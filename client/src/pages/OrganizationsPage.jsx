@@ -15,7 +15,7 @@ export default function OrganizationsPage() {
 
   const segue = (org) => seguidas.dados?.some((s) => s._id === org._id) ?? false;
   const atualizar = (org, aSeguir) =>
-    seguidas.setDados((atuais) => (aSeguir ? [...atuais, org] : atuais.filter((s) => s._id !== org._id)));
+    seguidas.setDados((atuais = []) => (aSeguir ? [...atuais, org] : atuais.filter((s) => s._id !== org._id)));
 
   // Espera também pelas seguidas, para os botões não mudarem à frente da pessoa.
   const aEspera = user?.papel === 'estudante' && !seguidas.dados && !seguidas.erro;
