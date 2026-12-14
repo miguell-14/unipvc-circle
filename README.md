@@ -1,14 +1,34 @@
 # UNIPVC Circle
 
-Aplicação web para estudantes, núcleos e associação de estudantes da UNIPVC descobrirem e partilharem eventos, com avisos e comentários em tempo real. Projeto de grupo de Sistemas de Informação em Rede 2026/27.
+Aplicação web para os estudantes da UNIPVC descobrirem os eventos dos núcleos e da associação de estudantes, num só sítio e em tempo real. Projeto de grupo de Sistemas de Informação em Rede 2026/27 (ESTG), de Miguel Miranda, João Gomes e Jorge Costa.
 
-**URL público:** https://unipvc-circle.onrender.com
+**URL público:** https://unipvc-circle.onrender.com (plano gratuito: depois de algum tempo sem visitas, a primeira página demora a abrir)
+
+## O que já faz
+
+- **Estudante:** segue organizações, recebe os eventos novos no feed sem recarregar, filtra a agenda por dia e categoria, marca "Vou" ou "Tenho interesse" e comenta os eventos ao vivo.
+- **Organização:** pede a validação e, depois de validada, publica, edita e cancela eventos. Responde às perguntas nos comentários e pode apagá-los. Quem marcou um evento é avisado, se tiver a app aberta, quando a hora ou o local mudam ou quando é cancelado.
+- **Administrador:** valida ou rejeita as organizações.
+- **Visitante:** vê a agenda, os eventos, os comentários e as organizações sem criar conta.
+
+**Por fazer:** avisos escritos pela organização e lista de notificações. Os modelos e as rotas já estão definidos em [docs/api.md](docs/api.md).
+
+## Tecnologias
+
+| Parte | Tecnologia |
+|---|---|
+| Frontend | React, Vite, React Router |
+| Backend | Node.js, Express |
+| Base de dados | MongoDB Atlas, com Mongoose |
+| Tempo real | Socket.IO |
+| Autenticação | JWT e bcrypt |
+| Deploy | Render |
 
 ## Estrutura
 
 - `server/`: Express, Mongoose e Socket.IO (API em `/api/v1`). Dentro de `server/src/`:
   - `index.js`: arranca o servidor e liga as rotas;
-  - `routes/`: um ficheiro por recurso (contas, organizações, eventos, feed);
+  - `routes/`: um ficheiro por recurso (contas, organizações, eventos, feed, comentários);
   - `middleware/`: sessão, papéis, organização de quem publica e tratamento de erros;
   - `services/`: o que várias rotas partilham (formato dos eventos e notificações);
   - `realtime.js`: ligação e salas do Socket.IO;
@@ -23,9 +43,9 @@ Aplicação web para estudantes, núcleos e associação de estudantes da UNIPVC
   - `hooks.js`: carregar dados, relógio e formulários;
   - `format.js`: datas e nomes das categorias;
   - `styles/`: cores e medidas em `tokens.css`, o resto em `app.css`.
-- `docs/api.md`: tabela de rotas da API v1.
-- `docs/modelo-dados.md`: modelo de dados (diagrama Mermaid, relações e índices).
-- `DECISIONS.md`: decisões do grupo e porquê.
+- [docs/api.md](docs/api.md): tabela de rotas da API v1.
+- [docs/modelo-dados.md](docs/modelo-dados.md): modelo de dados (diagrama Mermaid, relações e índices).
+- [DECISIONS.md](DECISIONS.md): decisões do grupo e porquê.
 
 ## Ecrãs
 
@@ -34,7 +54,7 @@ Aplicação web para estudantes, núcleos e associação de estudantes da UNIPVC
 | `/entrar`, `/registar` | visitantes | login e criação de conta (estudante ou organização) |
 | `/` | todos | o ecrã inicial de cada papel: feed, organização ou validação |
 | `/agenda` | todos, mesmo sem conta | eventos por dia, com filtros (`?categoria=festas&dia=2026-12-17`) |
-| `/evento/:id` | todos, mesmo sem conta | detalhe, "Vou" e "Tenho interesse"; a organização dona edita e cancela |
+| `/evento/:id` | todos, mesmo sem conta | detalhe, "Vou", "Tenho interesse" e comentários ao vivo; a organização dona edita e cancela |
 | `/organizacoes`, `/organizacao/:id` | todos, mesmo sem conta | lista, página e botão de seguir |
 | `/perfil` | com sessão | eventos marcados e terminar sessão |
 | `/gerir`, `/gerir/dados`, `/gerir/evento/...` | organização | estado da validação, dados e eventos |
@@ -59,8 +79,8 @@ Iniciar sessão com `estudante@demo.test` e o `DEMO_PASSWORD` do `.env`.
 
 Outros comandos (dentro de `server/`):
 
-- `npm run seed`: cria ou atualiza a conta de admin, dois estudantes, quatro organizações fictícias e 15 eventos (passados, a decorrer e futuros). As datas contam a partir do dia de hoje, por isso convém corrê-lo antes de cada sessão de testes. Usa a base do `MONGODB_URI`, que é a mesma do site público.
-- `npm run test:api`: testa organizações, eventos, seguir, "Vou", feed e tempo real. Arranca o seu próprio servidor e usa uma base à parte, que apaga no fim, por isso não precisa de mais nada a correr nem mexe no site público.
+- `npm run seed`: cria ou atualiza a conta de admin, dois estudantes, quatro organizações fictícias, 15 eventos (passados, a decorrer e futuros) e alguns comentários. As datas contam a partir do dia de hoje, por isso convém corrê-lo antes de cada sessão de testes. Usa a base do `MONGODB_URI`, que é a mesma do site público.
+- `npm run test:api`: testa organizações, eventos, seguir, "Vou", feed, comentários e tempo real. Arranca o seu próprio servidor e usa uma base à parte, que apaga no fim, por isso não precisa de mais nada a correr nem mexe no site público.
 - `npm run test:socket [url]`: testa a ligação em tempo real, com e sem sessão iniciada (com o servidor a correr).
 - `npm run test:auth [url]`: testa o registo, o login, o 401 e o 403 (com o servidor a correr). Cada execução cria uma conta de teste `teste-...@teste.test`.
 
