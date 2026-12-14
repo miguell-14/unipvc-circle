@@ -8,13 +8,13 @@ const path = require('path');
 const http = require('http');
 const express = require('express');
 const mongoose = require('mongoose');
-const { Server } = require('socket.io');
 
 // Regista os modelos no Mongoose. Quando a ligação abre, o Mongoose cria
 // os índices que faltam (autoIndex), incluindo os únicos de Follow e Attendance.
 require('./models');
 
 const { notFound, errorHandler } = require('./middleware/errors');
+const { startRealtime } = require('./realtime');
 
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = process.env.MONGODB_URI;
@@ -54,24 +54,9 @@ app.use(express.static(path.join(__dirname, '..', '..', 'client')));
 // Tratamento de erros: tem de ser o último app.use
 app.use(errorHandler);
 
-// Socket.IO no mesmo servidor HTTP
+// Socket.IO no mesmo servidor HTTP (ver src/realtime.js)
 const server = http.createServer(app);
-const io = new Server(server);
-
-io.on('connection', (socket) => {
-  io.emit('ligados', io.engine.clientsCount);
-
-  // Evento de teste: reenvia a mensagem a todos os ligados (incluindo quem enviou)
-  socket.on('mensagem', (texto) => {
-    const limpo = String(texto || '').slice(0, 500);
-    if (!limpo) return;
-    io.emit('mensagem', { texto: limpo, hora: new Date().toISOString() });
-  });
-
-  socket.on('disconnect', () => {
-    io.emit('ligados', io.engine.clientsCount);
-  });
-});
+startRealtime(server);
 
 // Liga à base de dados sem impedir o servidor de arrancar
 async function connectDb() {
