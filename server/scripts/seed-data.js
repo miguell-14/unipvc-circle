@@ -151,4 +151,14 @@ const marcacoes = [
   { email: 'estudante@demo.test', evento: 'Festa Maré Alta', tipo: 'interesse' },
 ];
 
-module.exports = { estudantes, organizacoes, eventos, seguidas, marcacoes };
+// Comentários, por ordem. "email" é a conta de quem escreve, e pode ser a de uma
+// organização a responder.
+const comentarios = [
+  { email: 'estudante2@demo.test', evento: 'Noite de jogos de tabuleiro', texto: 'Posso levar uma amiga de outra escola?' },
+  { email: 'organizacao@demo.test', evento: 'Noite de jogos de tabuleiro', texto: 'Podes, é só trazer o cartão de estudante.' },
+  { email: 'estudante@demo.test', evento: 'Noite de jogos de tabuleiro', texto: 'Eu levo dois baralhos de cartas.' },
+  { email: 'estudante@demo.test', evento: 'Festa Maré Alta', texto: 'Há bengaleiro?' },
+  { email: 'marealta@demo.test', evento: 'Festa Maré Alta', texto: 'Há, do lado direito da entrada.' },
+];
+
+module.exports = { estudantes, organizacoes, eventos, seguidas, marcacoes, comentarios };

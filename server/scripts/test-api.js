@@ -1,4 +1,5 @@
-// Testa organizações, eventos, seguir, "Vou", feed e tempo real de ponta a ponta.
+// Testa organizações, eventos, seguir, "Vou", feed, comentários e tempo real de
+// ponta a ponta.
 // Uso, dentro de server/:  npm run test:api
 //
 // Não precisa de outro terminal: arranca o seu próprio servidor, na porta 3999,
@@ -347,6 +348,86 @@ async function main() {
   const guardadas = await Notification.find({ destinatario: ana.id }).populate('referencia');
   verifica('as notificações ficam guardadas e apontam para o evento',
     guardadas.length === 3 && guardadas.every((n) => n.referencia?.titulo === 'Concerto acústico'), guardadas.length);
+
+  console.log('\nComentários');
+  const comentar = (quem, ev, texto) =>
+    pedido('POST', `/events/${ev._id}/comments`, { token: quem.token, corpo: { texto } });
+  const ler = async (ev, query = '') => (await pedido('GET', `/events/${ev._id}/comments${query}`)).json;
+  const textos = (lista) => lista.comentarios.map((c) => c.texto).join(' | ');
+  const abrir = (cliente, ev) => cliente.socket.emitWithAck('event:join', ev._id);
+
+  r = await pedido('POST', `/events/${festa._id}/comments`, { corpo: { texto: 'Olá' } });
+  verifica('comentar sem token -> 401', r.status === 401, r);
+  r = await comentar(ana, festa, '   ');
+  verifica('comentário só com espaços -> 400', r.status === 400 && 'texto' in r.json.detalhes, r);
+  r = await comentar(ana, festa, 'a'.repeat(501));
+  verifica('comentário com mais de 500 caracteres -> 400', r.status === 400 && 'texto' in r.json.detalhes, r);
+  r = await comentar(ana, { _id: new mongoose.Types.ObjectId() }, 'Olá');
+  verifica('comentar um evento que não existe -> 404', r.status === 404, r);
+
+  // A Ana tem a página da festa aberta e o Rui a do torneio.
+  await abrir(sAna, festa);
+  await abrir(sRui, torneio);
+  limpar();
+  const enviado = Date.now();
+  r = await comentar(rui, festa, 'Há opção vegetariana?');
+  const pergunta = r.json;
+  verifica('comentar -> 201, com o nome e o papel do autor e sem o email',
+    r.status === 201 && pergunta.autor.nome === 'Rui' && Object.keys(pergunta.autor).sort().join() === '_id,nome,papel', r);
+  await espera(300);
+  const [aoVivo] = recebeu(sAna, 'comment:new');
+  verifica(`quem tem o evento aberto recebe o comentário em menos de 2 s (${aoVivo ? aoVivo.hora - enviado : '?'} ms)`,
+    aoVivo && aoVivo.hora - enviado < 2000);
+  verifica('... com o mesmo formato da API', JSON.stringify(aoVivo?.dados) === JSON.stringify(pergunta), aoVivo?.dados);
+  verifica('quem tem outro evento aberto não recebe nada', sRui.recebidos.length === 0, sRui.recebidos);
+
+  const resposta = (await comentar(contaA, festa, 'Há, avisa à entrada.')).json;
+  const boa = (await comentar(ana, festa, 'Boa!')).json;
+  await comentar(ana, torneio, 'Noutro evento');
+  let lista = await ler(festa);
+  verifica('a lista é pública, só deste evento e do mais antigo para o mais recente',
+    textos(lista) === 'Há opção vegetariana? | Há, avisa à entrada. | Boa!' && lista.temMais === false, lista);
+  lista = await ler(festa, '?limite=2');
+  const anteriores = await ler(festa, `?limite=2&antes=${lista.comentarios[0].createdAt}`);
+  verifica('com limite vêm os últimos, e "antes" traz os anteriores',
+    textos(lista) === 'Há, avisa à entrada. | Boa!' && lista.temMais === true &&
+    textos(anteriores) === 'Há opção vegetariana?' && anteriores.temMais === false, [textos(lista), textos(anteriores)]);
+
+  const apagar = (quem, comentario) => pedido('DELETE', `/comments/${comentario._id}`, { token: quem.token });
+  r = await pedido('DELETE', `/comments/${boa._id}`);
+  verifica('apagar sem token -> 401', r.status === 401, r);
+  r = await apagar(rui, boa);
+  verifica('apagar o comentário de outra pessoa -> 403', r.status === 403, r);
+  r = await apagar(contaB, boa);
+  verifica('outra organização também não pode -> 403', r.status === 403, r);
+  limpar();
+  r = await apagar(rui, pergunta);
+  await espera(300);
+  verifica('o autor apaga o seu -> 204', r.status === 204, r);
+  verifica('... e desaparece de quem tem o evento aberto',
+    JSON.stringify(recebeu(sAna, 'comment:deleted')[0]?.dados) === JSON.stringify({ _id: pergunta._id, evento: festa._id }), sAna.recebidos);
+  r = await apagar(contaA, boa);
+  verifica('a organização apaga comentários nos seus eventos -> 204', r.status === 204, r);
+  r = await apagar(admin, resposta);
+  verifica('o admin apaga qualquer um -> 204', r.status === 204, r);
+  r = await apagar(admin, resposta);
+  verifica('apagar outra vez -> 404', r.status === 404, r);
+  verifica('a lista ficou vazia', textos(await ler(festa)) === '', await ler(festa));
+
+  // A Ana passa da página da festa para a do torneio.
+  sAna.socket.emit('event:leave', festa._id);
+  await abrir(sAna, torneio);
+  limpar();
+  await comentar(rui, festa, 'Ainda há lugares?');
+  await espera(300);
+  verifica('quem sai da página deixa de receber os comentários', sAna.recebidos.length === 0, sAna.recebidos);
+  for (const estranho of [null, 5, ['x'], { toString: 1 }]) {
+    sRui.socket.emit('event:join', estranho);
+    sRui.socket.emit('event:leave', estranho);
+  }
+  await espera(300);
+  r = await pedido('GET', '/health');
+  verifica('um id estranho no event:join não deita o servidor abaixo', r.json?.ok === true && sRui.socket.connected, r);
 
   console.log('');
   r = await pedido('DELETE', `/organizations/${orgA._id}/follow`, { token: ana.token });
