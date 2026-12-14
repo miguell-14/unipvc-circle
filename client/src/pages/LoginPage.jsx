@@ -26,7 +26,7 @@ export default function LoginPage() {
         </button>
       </form>
       <p>Ainda não tens conta? <Link to="/registar" state={state}>Criar conta</Link></p>
-      <p><Link to="/organizacoes">Ver as organizações sem conta</Link></p>
+      <p><Link to="/agenda">Ver a agenda sem conta</Link></p>
     </AuthLayout>
   );
 }

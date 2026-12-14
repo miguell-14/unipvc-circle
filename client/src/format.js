@@ -33,10 +33,15 @@ export function formatDay(data) {
 export const formatWeekday = (data) => diaSemana.format(data).slice(0, 3); // "qui"
 export const formatMonth = (data) => mes.format(new Date(data)).replace('.', ''); // "dez"
 
+// Um evento que dura mais de 24 horas, como uma semana académica. Uma festa que
+// passa da meia-noite não conta.
+export const isMultiDay = ({ inicio, fim }) => new Date(fim) - new Date(inicio) > 24 * 60 * 60 * 1000;
+
 // "21:00 – 00:30". Se durar vários dias, mostra também o dia em que acaba.
-export function formatHours({ inicio, fim }) {
-  const maisDeUmDia = new Date(fim) - new Date(inicio) > 24 * 60 * 60 * 1000;
-  return `${hora.format(new Date(inicio))} – ${maisDeUmDia ? `${formatDay(fim)}, ` : ''}${hora.format(new Date(fim))}`;
+export function formatHours(evento) {
+  const inicio = hora.format(new Date(evento.inicio));
+  const fim = hora.format(new Date(evento.fim));
+  return isMultiDay(evento) ? `${inicio} – ${formatDay(evento.fim)}, ${fim}` : `${inicio} – ${fim}`;
 }
 
 // Em que ponto está o evento: 'cancelado', 'terminado', 'decorrer' ou 'futuro'.
