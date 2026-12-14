@@ -4,6 +4,12 @@ import BottomNav from './BottomNav.jsx';
 import { useSocketEvent } from '../realtime.jsx';
 import { useToast } from '../toast.jsx';
 
+// Para onde leva cada aviso, conforme o documento a que se refere.
+const DESTINOS = {
+  Event: (id) => `/evento/${id}`,
+  Organization: () => '/gerir', // resultado da validação: só o dono o recebe
+};
+
 // O que é comum a todos os ecrãs depois do login: a coluna central, a
 // navegação em baixo e os avisos em tempo real.
 export default function Layout() {
@@ -18,7 +24,7 @@ export default function Layout() {
   }, [pathname, navegacao]);
 
   useSocketEvent('notification:new', ({ texto, modeloReferencia, referencia }) => {
-    mostrar(texto, modeloReferencia === 'Event' ? `/evento/${referencia}` : undefined);
+    mostrar(texto, DESTINOS[modeloReferencia]?.(referencia));
   });
 
   return (

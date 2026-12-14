@@ -4,12 +4,9 @@ import { api } from '../api.js';
 import { useForm } from '../hooks.js';
 import { useSession } from '../session.jsx';
 import AuthLayout from '../components/AuthLayout.jsx';
-import Field, { FormError } from '../components/Field.jsx';
+import Field, { Choice, FormError } from '../components/Field.jsx';
 
-const PAPEIS = [
-  { valor: 'estudante', texto: 'Sou estudante' },
-  { valor: 'organizacao', texto: 'Sou uma organização' },
-];
+const PAPEIS = { estudante: 'Sou estudante', organizacao: 'Sou uma organização' };
 
 export default function RegisterPage() {
   const { user, iniciar } = useSession();
@@ -26,15 +23,7 @@ export default function RegisterPage() {
       {/* noValidate: as mensagens vêm todas da API, em português e de uma vez. */}
       <form onSubmit={enviar} noValidate>
         <FormError erro={erro} />
-        <fieldset className="escolha">
-          <legend>Tipo de conta</legend>
-          {PAPEIS.map(({ valor, texto }) => (
-            <label key={valor}>
-              <input type="radio" name="papel" value={valor} checked={papel === valor} onChange={() => setPapel(valor)} />
-              <span>{texto}</span>
-            </label>
-          ))}
-        </fieldset>
+        <Choice legenda="Tipo de conta" name="papel" opcoes={PAPEIS} inicial="estudante" onChange={setPapel} />
         <Field rotulo="O teu nome" name="nome" autoComplete="name" erro={erro?.detalhes?.nome}
           dica={papel === 'organizacao' ? 'O nome da organização escreves no passo seguinte.' : undefined} />
         <Field rotulo="Email" name="email" type="email" autoComplete="username" erro={erro?.detalhes?.email} />

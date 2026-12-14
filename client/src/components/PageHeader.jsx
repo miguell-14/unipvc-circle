@@ -1,12 +1,8 @@
-import { useLocation, useNavigate } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
+import { useGoBack } from '../hooks.js';
 
 export function BackButton() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  // key 'default': a pessoa abriu este ecrã diretamente por um link, por isso
-  // não há para onde voltar dentro da app. Vai para o início.
-  const voltar = () => (location.key === 'default' ? navigate('/') : navigate(-1));
+  const voltar = useGoBack();
   return (
     <button type="button" className="botao-redondo" onClick={voltar} aria-label="Voltar">
       <ArrowLeft aria-hidden="true" />

@@ -188,6 +188,10 @@ a.organizacao, .organizacao a { color: var(--texto-suave); text-decoration: none
 .perfil .contagens { flex: 1; }
 .perfil .descricao { flex-basis: 100%; }
 
+.pedido { display: flex; align-items: center; gap: 12px; }
+.pedido div { min-width: 0; overflow-wrap: anywhere; }
+.pedido p { color: var(--texto-suave); font-size: 0.875rem; }
+
 /* ---------- Agenda ---------- */
 /* Filas que deslizam para o lado com o dedo. Com rato não dá para arrastar, por
    isso no computador aparece uma barra de deslocamento fina. */
@@ -227,7 +231,7 @@ a.organizacao, .organizacao a { color: var(--texto-suave); text-decoration: none
 .contagens strong { color: var(--texto); font-size: var(--tamanho-l); }
 
 /* Os botões ficam sempre à mão, logo acima da navegação. */
-.presenca {
+.barra {
   position: sticky;
   z-index: 5;
   bottom: calc(var(--altura-nav) + env(safe-area-inset-bottom));
@@ -238,10 +242,13 @@ a.organizacao, .organizacao a { color: var(--texto-suave); text-decoration: none
   background: var(--superficie);
   border-top: 1px solid var(--linha);
 }
-.presenca .botao { flex: 1; padding: 0 10px; white-space: nowrap; }
+.barra .botao { flex: 1; padding: 0 10px; white-space: nowrap; }
 
 /* ---------- Formulários ---------- */
-form { display: grid; gap: 14px; }
+form { display: grid; gap: var(--espaco); }
+.seccao { display: grid; gap: 14px; padding: 18px var(--espaco); }
+.acoes { display: flex; gap: 10px; }
+.acoes .botao { flex: 1 1 auto; padding: 0 10px; white-space: nowrap; }
 .campo { display: grid; gap: 5px; min-width: 0; }
 .campo label, .escolha legend { font-size: 0.875rem; font-weight: 600; }
 .campo input, .campo select, .campo textarea {
@@ -253,6 +260,9 @@ form { display: grid; gap: 14px; }
   background: var(--superficie);
 }
 .campo textarea { resize: vertical; }
+/* No iPhone, sem isto o campo da data fica mais largo do que os outros. */
+.campo input[type='datetime-local'] { min-width: 0; -webkit-appearance: none; appearance: none; }
+.previa { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--raio-s); }
 .campo [aria-invalid='true'] { border-color: var(--erro); }
 .campo-dica { font-size: var(--tamanho-s); color: var(--texto-suave); }
 .campo-erro { font-size: var(--tamanho-s); color: var(--erro); }
@@ -307,7 +317,8 @@ form { display: grid; gap: 14px; }
 
 .aviso { padding: 12px 14px; border-radius: var(--raio-s); background: var(--azul-claro); color: var(--azul-escuro); overflow-wrap: anywhere; }
 .aviso--erro { background: var(--erro-claro); color: var(--erro); }
-.aviso--espera { background: var(--laranja-claro); color: var(--texto-laranja); }
+.aviso--rejeitada { background: var(--erro-claro); color: var(--erro); }
+.aviso--pendente { background: var(--laranja-claro); color: var(--texto-laranja); }
 
 .grupo { display: grid; gap: 12px; }
 .grupo h2::first-letter { text-transform: uppercase; }
@@ -315,32 +326,42 @@ form { display: grid; gap: 14px; }
 .esqueleto { height: 132px; border-radius: var(--raio); background: #dfe8ee; animation: pulsar 1.4s ease-in-out infinite; }
 @keyframes pulsar { 50% { opacity: 0.5; } }
 
+.dialogo {
+  width: calc(100% - 2 * var(--espaco));
+  max-width: 420px;
+  padding: 20px;
+  border: 0;
+  border-radius: var(--raio);
+  color: inherit;
+}
+.dialogo::backdrop { background: rgb(8 63 95 / 0.6); }
+
 .toast-zona {
   position: fixed;
   z-index: 20;
   left: 50%;
-  bottom: calc(var(--altura-nav) + 76px + env(safe-area-inset-bottom));
-  width: calc(100% - 2 * var(--espaco));
-  max-width: calc(var(--largura) - 2 * var(--espaco));
+  top: calc(10px + env(safe-area-inset-top));
+  width: calc(100% - 20px);
+  max-width: calc(var(--largura) - 20px);
   transform: translateX(-50%);
   pointer-events: none;
 }
 .toast {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 12px 16px;
-  border-radius: 14px;
-  background: var(--azul-escuro);
-  color: #fff;
+  padding: 6px 4px 6px 16px;
+  border-radius: var(--raio);
+  background: var(--superficie);
+  box-shadow: 0 0 0 1px rgb(8 63 95 / 0.12), 0 8px 28px rgb(8 63 95 / 0.35);
   font-size: 0.9375rem;
-  overflow-wrap: anywhere;
   pointer-events: auto;
-  animation: subir 0.25s ease-out;
+  animation: descer 0.25s ease-out;
 }
-.toast a { flex-shrink: 0; padding: 6px 4px; color: #ffc98f; font-weight: 600; }
-@keyframes subir { from { opacity: 0; transform: translateY(12px); } }
+.toast span { flex: 1; min-width: 0; padding: 6px 0; overflow-wrap: anywhere; }
+.toast a, .toast button { min-width: 44px; min-height: 44px; flex-shrink: 0; display: grid; place-content: center; }
+.toast a { font-weight: 600; }
+.toast button { border: 0; background: none; color: var(--texto-suave); }
+@keyframes descer { from { opacity: 0; transform: translateY(-12px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; }

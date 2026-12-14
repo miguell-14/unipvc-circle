@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { X } from 'lucide-react';
 
 const ToastContext = createContext(null);
 
-// Mensagem curta que aparece por cima da navegação e desaparece sozinha.
+// Mensagem curta no topo do ecrã, que desaparece sozinha. Está em cima porque os
+// botões importantes ("Vou", "Guardar") ficam em baixo e o aviso tapava-os.
 //   const mostrar = useToast();
 //   mostrar('Evento publicado.');
 //   mostrar('Núcleo Byte publicou: ...', '/evento/123');   // com ligação
@@ -12,10 +14,12 @@ export const useToast = () => useContext(ToastContext);
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null);
   const mostrar = useCallback((texto, para) => setToast({ texto, para }), []);
+  const fechar = () => setToast(null);
 
   useEffect(() => {
     if (!toast) return undefined;
-    const id = setTimeout(() => setToast(null), 6000);
+    // Os que têm ligação ficam mais tempo, para a pessoa poder tocar em "Ver".
+    const id = setTimeout(fechar, toast.para ? 6000 : 4000);
     return () => clearTimeout(id);
   }, [toast]);
 
@@ -27,7 +31,8 @@ export function ToastProvider({ children }) {
         {toast && (
           <div className="toast">
             <span>{toast.texto}</span>
-            {toast.para && <Link to={toast.para} onClick={() => setToast(null)}>Ver</Link>}
+            {toast.para && <Link to={toast.para} onClick={fechar}>Ver</Link>}
+            <button type="button" onClick={fechar} aria-label="Fechar o aviso"><X aria-hidden="true" /></button>
           </div>
         )}
       </div>
