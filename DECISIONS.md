@@ -48,6 +48,20 @@ Detalhes em `docs/modelo-dados.md` e `docs/api.md`.
 - **Cancelar é uma ação própria** (`POST /events/:id/cancel`) e não um `PATCH` ao estado, porque tem regras próprias (motivo, notificações, não se anula).
 - **Feed ordenado por publicação** (`createdAt`), para um `event:new` em tempo real entrar no topo. A agenda por data é `GET /events`.
 
+## Revisão do modelo e das rotas (14 dez 2026)
+
+Antes de implementar as rotas, comparámos `docs/api.md` com os cartões das semanas 2 e 3 no Trello e corrigimos o que faltava.
+
+- **O fim do evento passa a obrigatório.** Sem ele não se sabe que eventos estão "a decorrer agora", nem quando saem da agenda.
+- **A agenda mostra o que ainda não terminou**, e não o que começa a partir de hoje. Com a regra antiga, uma festa das 23h às 5h desaparecia à meia-noite.
+- **Mudar a hora ou o local avisa quem marcou "Vou" ou "Tenho interesse"** (notificação `evento_alterado`, automática). Saber tarde de uma mudança foi o problema mais referido no questionário. Corrigir o título ou a descrição não avisa ninguém, para não encher as pessoas de notificações.
+- **Um cancelamento avisa também os seguidores da organização**, e não só quem marcou o evento. Quem está nos dois grupos recebe uma só notificação.
+- **Imagem do evento e logótipo da organização**, opcionais, guardados como link `https`. Não guardamos ficheiros no servidor porque o disco do Render é apagado a cada deploy.
+- **Listas por páginas** (`temMais` e `limite`). A agenda usa `pagina`; o feed e os comentários usam `antes` (uma data), porque recebem coisas novas em tempo real e as páginas numeradas repetiam elementos.
+- **Comentários:** a organização dona do evento também os pode apagar, e a remoção aparece ao vivo (`comment:deleted`).
+- **O texto das notificações é cortado aos 300 caracteres.** Antes, um aviso comprido fazia falhar a notificação.
+- **Uma organização rejeitada que corrige os dados volta a `pendente`.** Como cada conta só pode ter uma organização, sem isto a rejeição era definitiva.
+
 ## Layout
 
 - Aplicação web com layout vertical, pensado para telemóvel (360 px), nas duas zonas (estudante e organização). No computador aparece numa coluna central.
