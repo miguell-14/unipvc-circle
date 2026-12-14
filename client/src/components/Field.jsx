@@ -9,6 +9,8 @@ export default function Field({ rotulo, dica, erro, as: Elemento = 'input', chil
   // O erro é do último envio: assim que a pessoa mexe no campo, deixa de se
   // mostrar. Cada envio começa por limpar os erros (ver useForm), por isso, se
   // a resposta trouxer a mesma mensagem, ela volta a aparecer.
+  // Só conta mexer com um erro à vista (Boolean(erro), em baixo). Se contasse
+  // sempre, o erro seguinte aparecia um instante tarde e o cursor não ia lá ter.
   const [mexido, setMexido] = useState(false);
   useEffect(() => setMexido(false), [erro]);
   const erroAtual = mexido ? undefined : erro;
@@ -17,7 +19,7 @@ export default function Field({ rotulo, dica, erro, as: Elemento = 'input', chil
     <div className="campo">
       <label htmlFor={id}>{rotulo}</label>
       <Elemento id={id} aria-invalid={Boolean(erroAtual)} aria-describedby={ajuda ? `${id}-ajuda` : undefined}
-        onInput={() => setMexido(true)} {...resto}>
+        onInput={() => setMexido(Boolean(erro))} {...resto}>
         {children}
       </Elemento>
       {ajuda && <p id={`${id}-ajuda`} className={erroAtual ? 'campo-erro' : 'campo-dica'}>{ajuda}</p>}
