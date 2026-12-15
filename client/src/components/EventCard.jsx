@@ -15,8 +15,9 @@ export function EventTags({ evento, novo = false }) {
   );
 }
 
-// A imagem é um link para outro site e pode deixar de existir. Nesse caso
-// esconde-se, em vez de mostrar o ícone de imagem partida.
+// A imagem foi enviada pela app (/api/v1/images/...) ou é um link para outro
+// site, que pode deixar de existir. Se não abrir, esconde-se, em vez de
+// mostrar o ícone de imagem partida.
 export function EventImage({ evento, className }) {
   return (
     <img className={className} src={evento.imagem} alt="" loading="lazy"

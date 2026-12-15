@@ -4,9 +4,9 @@ import { api } from '../api.js';
 import { CATEGORIAS, fromInputDate, toInputDate } from '../format.js';
 import { useForm, useGoBack, useLoad } from '../hooks.js';
 import { useToast } from '../toast.jsx';
-import { EventImage } from '../components/EventCard.jsx';
 import Field, { FormError } from '../components/Field.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import PhotoField from '../components/PhotoField.jsx';
 import { ErrorMessage, Loading } from '../components/States.jsx';
 
 const DUAS_HORAS = 2 * 60 * 60 * 1000;
@@ -22,7 +22,7 @@ function suggestEnd(e) {
 }
 
 function EventForm({ evento, onSave }) {
-  const [imagem, setImagem] = useState(evento?.imagem);
+  const [aEnviarFoto, setAEnviarFoto] = useState(false);
   const { enviar, aEnviar, erro } = useForm(async (dados) => {
     const corpo = { ...dados, inicio: fromInputDate(dados.inicio), fim: fromInputDate(dados.fim) };
     onSave(evento
@@ -57,15 +57,13 @@ function EventForm({ evento, onSave }) {
 
       <section className="cartao seccao">
         <h2>Imagem</h2>
-        <Field rotulo="Link da imagem (opcional)" name="imagem" type="url" placeholder="https://" defaultValue={evento?.imagem}
-          onBlur={(e) => setImagem(e.target.value.trim())}
-          dica="Se o link funcionar, a imagem aparece aqui em baixo." erro={erros.imagem} />
-        {/* key: com outro link é outra imagem, e o erro da anterior não conta. */}
-        {imagem && <EventImage key={imagem} evento={{ imagem }} className="previa" />}
+        <PhotoField name="imagem" inicial={evento?.imagem} maximo={1200} erro={erros.imagem} onEnviando={setAEnviarFoto}
+          dica="Opcional. Uma fotografia ou o cartaz do evento. Na horizontal fica melhor." />
       </section>
 
       <FormError erro={erro} />
-      <button type="submit" className="botao botao--principal" disabled={aEnviar}>
+      {/* Enquanto a imagem está a ser enviada, o evento ainda não tem o caminho dela. */}
+      <button type="submit" className="botao botao--principal" disabled={aEnviar || aEnviarFoto}>
         {evento ? 'Guardar alterações' : 'Publicar evento'}
       </button>
     </form>
