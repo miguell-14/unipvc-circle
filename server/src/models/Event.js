@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const LINK_IMAGEM = require('../utils/imageLink');
 
 const eventSchema = new mongoose.Schema(
   {
@@ -50,14 +51,13 @@ const eventSchema = new mongoose.Schema(
       trim: true,
       maxlength: [150, 'O local tem no máximo 150 caracteres.'],
     },
-    // Opcional. Guardamos só o link da imagem, não o ficheiro: o disco do
-    // Render é apagado a cada deploy. Tem de ser https porque o site também é,
-    // e o browser pode bloquear imagens http numa página https.
+    // Opcional. Guardamos só o caminho da imagem: uma enviada pela app (ver
+    // models/Image.js) ou um link https para outro site (ver utils/imageLink.js).
     imagem: {
       type: String,
       trim: true,
       maxlength: [500, 'O link da imagem tem no máximo 500 caracteres.'],
-      match: [/^https:\/\/\S+$/, 'O link da imagem tem de começar por https://.'],
+      match: [LINK_IMAGEM, 'A imagem tem de ser enviada pela app ou ser um link https://.'],
     },
     organizacao: {
       type: mongoose.Schema.Types.ObjectId,
