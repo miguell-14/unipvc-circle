@@ -204,6 +204,9 @@ a.organizacao, .organizacao a { color: var(--texto-suave); text-decoration: none
   font-weight: 700;
 }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
+/* Um logótipo de fundo branco desaparecia num cartão branco: a linha mostra o
+   círculo. (O mesmo na pré-visualização do formulário, .previa--redonda.) */
+.avatar:has(img), .previa--redonda { box-shadow: 0 0 0 1px var(--linha); }
 .avatar--grande { width: 64px; height: 64px; font-size: 1.375rem; }
 
 .perfil { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: var(--espaco); }
@@ -274,7 +277,7 @@ form { display: grid; gap: var(--espaco); }
 .acoes { display: flex; gap: 10px; }
 .acoes .botao { flex: 1 1 auto; padding: 0 10px; white-space: nowrap; }
 .campo { display: grid; gap: 5px; min-width: 0; }
-.campo label, .escolha legend { font-size: 0.875rem; font-weight: 600; }
+.campo label, .campo-rotulo, .escolha legend { font-size: 0.875rem; font-weight: 600; }
 .campo input, .campo select, .campo textarea {
   width: 100%;
   min-height: 46px;
@@ -286,7 +289,10 @@ form { display: grid; gap: var(--espaco); }
 .campo textarea { resize: vertical; }
 /* No iPhone, sem isto o campo da data fica mais largo do que os outros. */
 .campo input[type='datetime-local'] { min-width: 0; -webkit-appearance: none; appearance: none; }
+/* Campo da imagem (PhotoField): pré-visualização, botões e texto de ajuda. */
+.foto { gap: 10px; }
 .previa { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--raio-s); }
+.previa--redonda { width: 96px; aspect-ratio: 1; border-radius: 50%; }
 .campo [aria-invalid='true'] { border-color: var(--erro); }
 .campo-dica { font-size: var(--tamanho-s); color: var(--texto-suave); }
 .campo-erro { font-size: var(--tamanho-s); color: var(--erro); }
