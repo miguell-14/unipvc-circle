@@ -128,7 +128,7 @@ Todos os caminhos começam por `/api/v1` e trocam JSON. A sessão vai no cabeça
 | PATCH | `/organizations/:id/validation` | admin | valida ou rejeita |
 | PUT, DELETE | `/organizations/:id/follow` | estudante | segue ou deixa de seguir |
 | GET | `/feed` | estudante | eventos das organizações que segue, do mais recente para o mais antigo |
-| GET | `/events` | todos | agenda (filtros `categoria`, `organizacao`, `estado`, `desde`, `ate`, `pagina`, `limite`) |
+| GET | `/events` | todos | agenda, só de organizações validadas (filtros `categoria`, `organizacao`, `estado`, `desde`, `ate`, `pagina`, `limite`) |
 | GET | `/events/:id` | todos | um evento, com as contagens |
 | POST | `/events` | organização validada | publica um evento e avisa os seguidores |
 | PATCH | `/events/:id` | organização dona | muda os dados; se mudar a hora ou o local, avisa quem o marcou |

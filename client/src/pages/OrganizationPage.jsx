@@ -38,7 +38,11 @@ export default function OrganizationPage() {
 
         <h2>Próximos eventos</h2>
         {eventos.dados?.eventos.map((evento) => <EventCard key={evento._id} evento={evento} />)}
-        {eventos.dados?.eventos.length === 0 && <Empty titulo="Sem eventos marcados" />}
+        {eventos.dados?.eventos.length === 0 && (
+          <Empty titulo="Sem eventos marcados">
+            <p>Quando esta organização publicar um evento, aparece aqui.</p>
+          </Empty>
+        )}
         {eventos.dados && <Announcements filtro={`organizacao=${id}`} />}
       </div>
       {eventos.erro && <ErrorMessage erro={eventos.erro} onRetry={eventos.recarregar} />}

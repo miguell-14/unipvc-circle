@@ -1,10 +1,34 @@
-const { Event, Attendance } = require('../models');
+const { Event, Attendance, Organization } = require('../models');
 const HttpError = require('../utils/httpError');
 
 // Procura um evento. Um id mal formado dá 400 (CastError).
 async function findEvent(id) {
   const evento = await Event.findById(id);
   if (!evento) throw new HttpError(404, 'Evento não encontrado.');
+  return evento;
+}
+
+// De que organizações é que "user" pode ver os eventos. É a mesma regra da
+// página da organização: os eventos são públicos só enquanto ela estiver
+// validada. Se o admin a rejeitar depois, os eventos saem da agenda e do feed,
+// mas a própria organização continua a vê-los. Devolve null quando pode ver
+// todos (admin).
+async function visibleOrganizations(user) {
+  if (user?.papel === 'admin') return null;
+  const ids = await Organization.distinct('_id', {
+    $or: [{ estadoValidacao: 'validada' }, ...(user ? [{ dono: user.id }] : [])],
+  });
+  return ids;
+}
+
+// Como o findEvent, mas um evento que o utilizador não pode ver dá 404, como
+// se não existisse.
+async function findVisibleEvent(id, user) {
+  const evento = await findEvent(id);
+  const permitidas = await visibleOrganizations(user);
+  if (permitidas && !permitidas.some((org) => org.equals(evento.organizacao))) {
+    throw new HttpError(404, 'Evento não encontrado.');
+  }
   return evento;
 }
 
@@ -59,4 +83,4 @@ async function listEvents(filtro, { ordem, limite, saltar = 0, user }) {
   };
 }
 
-module.exports = { findEvent, assertOwner, formatEvents, formatEvent, listEvents };
+module.exports = { findEvent, findVisibleEvent, visibleOrganizations, assertOwner, formatEvents, formatEvent, listEvents };

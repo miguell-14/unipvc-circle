@@ -1,5 +1,5 @@
 const express = require('express');
-const { Follow } = require('../models');
+const { Follow, Organization } = require('../models');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { listEvents } = require('../services/events');
 const { readDate, readLimit } = require('../utils/query');
@@ -20,7 +20,9 @@ router.get(
   requireRole('estudante'),
   asyncHandler(async (req, res) => {
     const seguidas = await Follow.distinct('organizacao', { utilizador: req.user.id });
-    const filtro = { organizacao: { $in: seguidas }, fim: { $gt: new Date() } };
+    // Das seguidas, só as que continuam validadas.
+    const validadas = await Organization.distinct('_id', { _id: { $in: seguidas }, estadoValidacao: 'validada' });
+    const filtro = { organizacao: { $in: validadas }, fim: { $gt: new Date() } };
 
     const antes = readDate(req.query, 'antes');
     if (antes) filtro.createdAt = { $lt: antes };

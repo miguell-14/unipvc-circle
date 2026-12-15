@@ -90,7 +90,7 @@ export default function AgendaPage() {
         ))}
         {aDecorrer.length + seguintes.length === 0 && (
           <Empty titulo={dia ? 'Sem eventos neste dia' : 'Sem eventos marcados'}>
-            {dia && <p>{formatDay(dia)}</p>}
+            <p>{dia ? formatDay(dia) : 'Quando um núcleo ou a associação publicar um evento, aparece aqui.'}</p>
             {(dia || categoria) && (
               <button type="button" className="botao" onClick={() => setParams({}, { replace: true })}>Limpar filtros</button>
             )}

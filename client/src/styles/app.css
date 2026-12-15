@@ -96,14 +96,14 @@ svg { width: 1.25em; height: 1.25em; flex-shrink: 0; }
   position: absolute;
   top: 5px;
   left: calc(50% + 3px);
-  min-width: 18px;
+  min-width: 20px;
   padding: 0 5px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--erro);
   color: #fff;
-  font-size: 0.6875rem;
+  font-size: 0.75rem; /* 12 px: abaixo disto custa a ler */
   font-weight: 700;
-  line-height: 18px;
+  line-height: 20px;
   text-align: center;
 }
 

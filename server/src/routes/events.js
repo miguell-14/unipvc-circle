@@ -2,7 +2,7 @@ const express = require('express');
 const { Event, Attendance } = require('../models');
 const { requireAuth, optionalAuth, requireRole } = require('../middleware/auth');
 const { requireOrganization, requireValidated } = require('../middleware/organization');
-const { findEvent, assertOwner, formatEvent, listEvents } = require('../services/events');
+const { findEvent, findVisibleEvent, visibleOrganizations, assertOwner, formatEvent, listEvents } = require('../services/events');
 const { notifyNewEvent, notifyChangedEvent, notifyCancelledEvent } = require('../services/notifications');
 const { readOption, readDate, readId, readLimit, readPage } = require('../utils/query');
 const asyncHandler = require('../utils/asyncHandler');
@@ -54,6 +54,10 @@ router.get(
     if (categoria) filtro.categoria = categoria;
     if (estado) filtro.estado = estado;
     if (organizacao) filtro.organizacao = organizacao;
+    // Só eventos de organizações que quem pede pode ver. Vai num $and para não
+    // apagar o filtro "organizacao" de cima, que usa o mesmo campo.
+    const permitidas = await visibleOrganizations(req.user);
+    if (permitidas) filtro.$and = [{ organizacao: { $in: permitidas } }];
 
     const limite = readLimit(query);
     const lista = await listEvents(filtro, {
@@ -73,7 +77,7 @@ router.get(
   '/:id',
   optionalAuth,
   asyncHandler(async (req, res) => {
-    const evento = await findEvent(req.params.id);
+    const evento = await findVisibleEvent(req.params.id, req.user);
     res.json(await formatEvent(evento, req.user));
   })
 );

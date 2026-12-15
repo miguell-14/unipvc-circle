@@ -520,6 +520,24 @@ async function main() {
   r = await pedido('GET', '/health');
   verifica('um id estranho no event:join não deita o servidor abaixo', r.json?.ok === true && sRui.socket.connected, r);
 
+  console.log('\nOrganização rejeitada depois de validada');
+  const doA = (resposta) => (resposta.json.eventos || []).filter((e) => e.organizacao._id === orgA._id).length;
+  verifica('antes: os eventos dela estão na agenda e no feed',
+    doA(await pedido('GET', '/events')) > 0 && doA(await pedido('GET', '/feed', { token: ana.token })) > 0);
+  const doEventoA = (await pedido('GET', `/events?organizacao=${orgA._id}`)).json.eventos[0];
+  r = await validar(orgA._id, 'rejeitada', admin);
+  verifica('o admin rejeita-a', r.json?.estadoValidacao === 'rejeitada', r);
+  verifica('os eventos dela saem da agenda', doA(await pedido('GET', '/events')) === 0);
+  verifica('... e do feed de quem a segue', doA(await pedido('GET', '/feed', { token: ana.token })) === 0);
+  r = await pedido('GET', `/events/${doEventoA._id}`);
+  verifica('a página de um evento dela dá 404', r.status === 404, r);
+  verifica('a própria organização continua a vê-los',
+    doA(await pedido('GET', `/events?organizacao=${orgA._id}`, { token: contaA.token })) > 0
+      && (await pedido('GET', `/events/${doEventoA._id}`, { token: contaA.token })).status === 200);
+  verifica('o admin também', doA(await pedido('GET', '/events', { token: admin.token })) > 0);
+  r = await validar(orgA._id, 'validada', admin);
+  verifica('validada outra vez, voltam a aparecer', doA(await pedido('GET', '/events')) > 0, r);
+
   console.log('');
   r = await pedido('DELETE', `/organizations/${orgA._id}/follow`, { token: ana.token });
   verifica('deixar de seguir', r.json.aSeguir === false && r.json.seguidores === 0, r);
