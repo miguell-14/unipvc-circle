@@ -6,7 +6,7 @@ Aplicação web para os estudantes da UNIPVC descobrirem os eventos dos núcleos
 
 ## O que já faz
 
-- **Estudante:** procura organizações no separador Explorar (pelo nome ou pelo tipo) e segue-as, recebe os eventos novos no feed sem recarregar, filtra a agenda por dia e categoria, marca "Vou" ou "Tenho interesse" e comenta os eventos ao vivo. No separador Avisos tem as novidades, as alterações e os cancelamentos, com um contador dos que estão por ler que sobe em tempo real.
+- **Estudante:** procura organizações no separador Explorar (pelo nome ou pelo tipo) e segue-as, recebe os eventos novos no feed sem recarregar, filtra a agenda por dia e categoria, marca "Vou" ou "Tenho interesse" (e vê quem mais marcou) e comenta os eventos ao vivo. No Perfil muda o nome, a fotografia (que aparece nos comentários) e a palavra-passe. No separador Avisos tem as novidades, as alterações e os cancelamentos, com um contador dos que estão por ler que sobe em tempo real.
 - **Organização:** pede a validação e, depois de validada, publica, edita e cancela eventos, com uma fotografia ou o cartaz escolhidos no telemóvel (a organização enquadra-a numa moldura e a app reduz a imagem antes de a enviar). Envia avisos aos seguidores e, se forem sobre um evento, também a quem o marcou. Responde às perguntas nos comentários e pode apagá-los. Quando a hora ou o local de um evento mudam, ou quando é cancelado, quem o marcou é avisado sem a organização ter de fazer mais nada.
 - **Administrador:** valida ou rejeita as organizações.
 - **Visitante:** vê a agenda, os eventos, os comentários, os avisos e as organizações sem criar conta.
@@ -136,6 +136,7 @@ Todos os caminhos começam por `/api/v1` e trocam JSON, exceto o envio e a leitu
 | PATCH | `/events/:id` | organização dona | muda os dados; se mudar a hora ou o local, avisa quem o marcou |
 | POST | `/events/:id/cancel` | organização dona | cancela, com o motivo, e avisa |
 | PUT, DELETE | `/events/:id/attendance` | estudante | marca ou desmarca "Vou" ou "Tenho interesse" |
+| GET | `/events/:id/attendees` | com sessão | quem marcou "Vou" e quem marcou "Tenho interesse" (só o nome e a fotografia) |
 | GET | `/events/:id/comments` | todos | comentários, 20 de cada vez (`antes` pede os anteriores) |
 | POST | `/events/:id/comments` | com sessão | comenta |
 | DELETE | `/comments/:id` | autor, organização do evento ou admin | apaga um comentário |
