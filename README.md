@@ -90,9 +90,9 @@ Criadas pelo `npm run seed`, todas com a palavra-passe `DEMO_PASSWORD` do `.env`
 
 | Email | Papel |
 |---|---|
-| `estudante@demo.test` | estudante que segue o Núcleo Byte e a Associação Maré Alta |
+| `estudante@demo.test` | estudante que segue o Núcleo de Informática e a Associação Maré Alta |
 | `estudante2@demo.test` | estudante que não segue ninguém |
-| `organizacao@demo.test` | gere o Núcleo Byte |
+| `organizacao@demo.test` | gere o Núcleo de Informática |
 | `traco@demo.test` | gere o Núcleo Traço |
 | `marealta@demo.test` | gere a Associação Maré Alta |
 | `ventonorte@demo.test` | gere o Clube Vento Norte |

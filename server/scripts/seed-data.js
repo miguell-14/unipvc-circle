@@ -13,7 +13,7 @@ const estudantes = [
 const organizacoes = [
   {
     conta: { nome: 'Organização Demo', email: 'organizacao@demo.test' },
-    nome: 'Núcleo Byte',
+    nome: 'Núcleo de Informática',
     tipo: 'nucleo',
     descricao: 'Núcleo fictício de Informática. Workshops, maratonas de programação e noites de jogos.',
   },
@@ -47,7 +47,7 @@ const foto = (id) => `https://images.unsplash.com/photo-${id}?w=800&q=70&fm=jpg`
 const eventos = [
   // Já terminaram
   {
-    organizacao: 'Núcleo Byte', titulo: 'Workshop de Git e GitHub', categoria: 'academico',
+    organizacao: 'Núcleo de Informática', titulo: 'Workshop de Git e GitHub', categoria: 'academico',
     dia: -6, hora: '14:30', duracao: 2, local: 'Sala 2.3, ESTG',
     descricao: 'Do primeiro commit ao primeiro Pull Request. Traz o teu portátil.',
     imagem: foto('1523240795612-9a054b0db644'),
@@ -66,7 +66,7 @@ const eventos = [
 
   // A decorrer quando se corre o seed: começaram há pouco
   {
-    organizacao: 'Núcleo Byte', titulo: 'Maratona de programação', categoria: 'academico',
+    organizacao: 'Núcleo de Informática', titulo: 'Maratona de programação', categoria: 'academico',
     agora: true, duracao: 8, local: 'Laboratório 1, ESTG',
     descricao: 'Equipas de três, um problema por hora e pizza ao jantar.',
     imagem: foto('1519389950473-47ba0277781c'),
@@ -97,7 +97,7 @@ const eventos = [
     imagem: foto('1492684223066-81342ee5ff30'),
   },
   {
-    organizacao: 'Núcleo Byte', titulo: 'Noite de jogos de tabuleiro', categoria: 'festas',
+    organizacao: 'Núcleo de Informática', titulo: 'Noite de jogos de tabuleiro', categoria: 'festas',
     dia: 3, hora: '21:00', duracao: 3.5, local: 'Sala de convívio, ESTG',
     descricao: 'Temos jogos para todos. Também podes trazer os teus.',
     imagem: foto('1610890716171-6b1bb98ffd09'),
@@ -109,7 +109,7 @@ const eventos = [
     imagem: foto('1513364776144-60967b0f800f'),
   },
   {
-    organizacao: 'Núcleo Byte', titulo: 'Sessão de dúvidas de Programação', categoria: 'academico',
+    organizacao: 'Núcleo de Informática', titulo: 'Sessão de dúvidas de Programação', categoria: 'academico',
     dia: 5, hora: '17:00', duracao: 2, local: 'Sala 1.4, ESTG',
     descricao: 'Alunos do 2.º e do 3.º ano ajudam a preparar o exame.',
   },
@@ -142,7 +142,7 @@ const eventos = [
 
 // O que cada estudante segue e marcou.
 const seguidas = [
-  { email: 'estudante@demo.test', organizacao: 'Núcleo Byte' },
+  { email: 'estudante@demo.test', organizacao: 'Núcleo de Informática' },
   { email: 'estudante@demo.test', organizacao: 'Associação Maré Alta' },
 ];
 const marcacoes = [
@@ -163,9 +163,9 @@ const comentarios = [
 
 // Avisos das organizações, por ordem. Sem "evento", o aviso é geral.
 const avisos = [
-  { organizacao: 'Núcleo Byte', texto: 'Procuramos novos membros. Aparece na sala do núcleo às quartas, entre as 14h e as 16h.' },
+  { organizacao: 'Núcleo de Informática', texto: 'Procuramos novos membros. Aparece na sala do núcleo às quartas, entre as 14h e as 16h.' },
   { organizacao: 'Associação Maré Alta', evento: 'Festa Maré Alta', texto: 'O bengaleiro custa 1 €. Traz moedas.' },
-  { organizacao: 'Núcleo Byte', evento: 'Noite de jogos de tabuleiro', texto: 'As portas abrem meia hora mais cedo, às 20h30.' },
+  { organizacao: 'Núcleo de Informática', evento: 'Noite de jogos de tabuleiro', texto: 'As portas abrem meia hora mais cedo, às 20h30.' },
 ];
 
 module.exports = { estudantes, organizacoes, eventos, seguidas, marcacoes, comentarios, avisos };
