@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const LINK_IMAGEM = require('../utils/imageLink');
 
 const userSchema = new mongoose.Schema(
   {
@@ -27,6 +28,15 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
       select: false,
+    },
+    // Fotografia de perfil: o caminho devolvido por POST /images (ou um link
+    // https://), como o logótipo das organizações. Aparece no Perfil, nos
+    // comentários e no separador Perfil.
+    foto: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'O link da fotografia tem no máximo 500 caracteres.'],
+      match: [LINK_IMAGEM, 'A fotografia tem de ser enviada pela app ou ser um link https://.'],
     },
     papel: {
       type: String,

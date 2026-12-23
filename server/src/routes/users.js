@@ -3,6 +3,9 @@ const { User, Organization, Event, Follow, Attendance } = require('../models');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { formatEvents } = require('../services/events');
 const { readOption } = require('../utils/query');
+const { validatePassword, hashPassword, checkPassword } = require('../utils/password');
+const pick = require('../utils/pick');
+const HttpError = require('../utils/httpError');
 const asyncHandler = require('../utils/asyncHandler');
 
 const router = express.Router();
@@ -20,6 +23,48 @@ router.get(
       return res.status(401).json({ erro: 'Esta conta já não existe.' });
     }
     res.json(user);
+  })
+);
+
+// PATCH /api/v1/users/me
+// Corpo: { nome?, foto? }   foto: '' tira a fotografia.
+// O email e o papel não mudam aqui: o pick ignora-os.
+router.patch(
+  '/me',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const user = await User.findById(req.user.id);
+    if (!user) throw new HttpError(401, 'Esta conta já não existe.');
+    user.set(pick(req.body, ['nome', 'foto']));
+    await user.save(); // um nome curto ou um link errado dão 400 com os detalhes
+    res.json(user);
+  })
+);
+
+// PATCH /api/v1/users/me/password
+// Corpo: { atual, nova }. Pede a palavra-passe atual: quem apanhar o telemóvel
+// com a sessão aberta não consegue ficar com a conta.
+// O token continua válido: só tem o id e o papel, que não mudam.
+router.patch(
+  '/me/password',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { atual, nova } = req.body;
+    const user = await User.findById(req.user.id).select('+passwordHash');
+    if (!user) throw new HttpError(401, 'Esta conta já não existe.');
+
+    // typeof: a mesma proteção contra objetos que há no login.
+    const certa = typeof atual === 'string' && (await checkPassword(atual, user.passwordHash));
+    // 400 e não 401: o 401 faria a app terminar a sessão.
+    if (!certa) {
+      return res.status(400).json({ erro: 'Dados inválidos.', detalhes: { atual: 'A palavra-passe atual está errada.' } });
+    }
+    const erroNova = validatePassword(nova);
+    if (erroNova) return res.status(400).json({ erro: 'Dados inválidos.', detalhes: { nova: erroNova } });
+
+    user.passwordHash = await hashPassword(nova);
+    await user.save();
+    res.status(204).end();
   })
 );
 
