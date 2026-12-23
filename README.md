@@ -118,6 +118,8 @@ Todos os caminhos começam por `/api/v1` e trocam JSON, exceto o envio e a leitu
 | POST | `/auth/register` | todos | cria uma conta de estudante ou de organização |
 | POST | `/auth/login` | todos | inicia sessão |
 | GET | `/users/me` | com sessão | dados da própria conta |
+| PATCH | `/users/me` | com sessão | muda o nome e a fotografia de perfil |
+| PATCH | `/users/me/password` | com sessão | muda a palavra-passe (pede a atual) |
 | GET | `/users/me/follows` | estudante | organizações que segue |
 | GET | `/users/me/attendances` | estudante | eventos que marcou e ainda não terminaram |
 | GET | `/organizations` | todos | organizações validadas (filtro `tipo`); o admin também filtra por `estado` |
@@ -143,7 +145,7 @@ Todos os caminhos começam por `/api/v1` e trocam JSON, exceto o envio e a leitu
 | GET | `/notifications` | com sessão | as próprias notificações, 20 de cada vez, e quantas estão por ler |
 | PATCH | `/notifications/read-all` | com sessão | marca todas como lidas |
 | PATCH | `/notifications/:id/read` | com sessão | marca uma como lida |
-| POST | `/images` | organização | envia uma imagem (o corpo é o próprio ficheiro, JPEG, PNG ou WebP, até 1 MB; 30 por conta a cada 24 horas) e devolve o caminho para pôr no evento ou no logótipo |
+| POST | `/images` | com sessão | envia uma imagem (o corpo é o próprio ficheiro, JPEG, PNG ou WebP, até 1 MB; 30 por conta a cada 24 horas) e devolve o caminho para pôr no evento, no logótipo ou na fotografia de perfil |
 | GET | `/images/:id` | todos | a imagem |
 | GET | `/health` | todos | estado do servidor e da ligação à base de dados |
 
@@ -179,10 +181,10 @@ erDiagram
 
 | Modelo | O que guarda |
 |---|---|
-| `User` | nome, email, hash da palavra-passe e papel (`estudante`, `organizacao` ou `admin`) |
+| `User` | nome, email, hash da palavra-passe, fotografia de perfil (opcional) e papel (`estudante`, `organizacao` ou `admin`) |
 | `Organization` | nome, descrição, tipo, logótipo, estado da validação e a conta que a gere (uma organização por conta) |
 | `Event` | título, descrição, categoria, início, fim, local, imagem, organização e estado (`ativo` ou `cancelado`, com o motivo) |
-| `Image` | uma imagem enviada pela app: os bytes, o tipo e quem a enviou. O evento e a organização guardam só o caminho (`/api/v1/images/<id>`) ou um link `https` |
+| `Image` | uma imagem enviada pela app: os bytes, o tipo e quem a enviou. O evento, a organização e o utilizador guardam só o caminho (`/api/v1/images/<id>`) ou um link `https` |
 | `Follow` | que estudante segue que organização (um índice único impede repetidos) |
 | `Attendance` | o "Vou" ou o "Tenho interesse" de um estudante num evento (só um por evento) |
 | `Comment` | evento, autor e texto |
