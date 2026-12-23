@@ -1,19 +1,19 @@
 import { NavLink } from 'react-router';
-import { Bell, CalendarDays, House, LogIn, Megaphone, ShieldCheck, User, Users } from 'lucide-react';
+import { Bell, CalendarDays, House, LogIn, Megaphone, Search, ShieldCheck, User } from 'lucide-react';
 import { useNotifications } from '../notifications.jsx';
 import { useSession } from '../session.jsx';
 
 const AGENDA = { para: '/agenda', texto: 'Agenda', Icone: CalendarDays };
-const ORGANIZACOES = { para: '/organizacoes', texto: 'Organizações', Icone: Users };
+const EXPLORAR = { para: '/organizacoes', texto: 'Explorar', Icone: Search };
 const PERFIL = { para: '/perfil', texto: 'Perfil', Icone: User };
 
-// Os separadores de cada papel. Cinco não cabem em 360 px, por isso o estudante
-// chega às organizações pelo botão no topo do feed.
+// Os separadores de cada papel. O estudante tem cinco: em 360 px ficam com
+// 72 px cada, por isso os nomes têm de ser curtos.
 const SEPARADORES = {
-  estudante: [{ para: '/', texto: 'Feed', Icone: House }, AGENDA, { para: '/avisos', texto: 'Avisos', Icone: Bell }, PERFIL],
+  estudante: [{ para: '/', texto: 'Feed', Icone: House }, EXPLORAR, AGENDA, { para: '/avisos', texto: 'Avisos', Icone: Bell }, PERFIL],
   organizacao: [{ para: '/gerir', texto: 'Organização', Icone: Megaphone }, AGENDA, PERFIL],
-  admin: [{ para: '/validar', texto: 'Validar', Icone: ShieldCheck }, AGENDA, ORGANIZACOES, PERFIL],
-  visitante: [AGENDA, ORGANIZACOES, { para: '/entrar', texto: 'Entrar', Icone: LogIn }],
+  admin: [{ para: '/validar', texto: 'Validar', Icone: ShieldCheck }, AGENDA, EXPLORAR, PERFIL],
+  visitante: [AGENDA, EXPLORAR, { para: '/entrar', texto: 'Entrar', Icone: LogIn }],
 };
 
 // Quantos avisos estão por ler, por cima do ícone.

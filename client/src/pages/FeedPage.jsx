@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Users } from 'lucide-react';
 import { api } from '../api.js';
 import { useLoad } from '../hooks.js';
 import { useSocketEvent } from '../realtime.jsx';
@@ -68,9 +67,7 @@ export default function FeedPage() {
 
   return (
     <>
-      <PageHeader titulo={`Olá, ${user.nome.split(' ')[0]}`} subtitulo="Novidades das organizações que segues">
-        <Link to="/organizacoes" className="botao-redondo" aria-label="Organizações"><Users aria-hidden="true" /></Link>
-      </PageHeader>
+      <PageHeader titulo={`Olá, ${user.nome.split(' ')[0]}`} subtitulo="Novidades das organizações que segues" />
       {conteudo}
     </>
   );
