@@ -1,5 +1,5 @@
 // Testa organizações, eventos, seguir, "Vou", feed, notificações, avisos,
-// comentários e tempo real de ponta a ponta.
+// comentários, imagens e tempo real de ponta a ponta.
 // Uso, dentro de server/:  npm run test:api
 //
 // Não precisa de outro terminal: arranca o seu próprio servidor, na porta 3999,
@@ -31,7 +31,7 @@ const modelos = require('../src/models');
 const { hashPassword } = require('../src/utils/password');
 const { criaPedido, verifica, resumo } = require('./helpers');
 
-const { User, Event, Follow, Attendance, Notification } = modelos;
+const { User, Event, Follow, Attendance, Notification, Image } = modelos;
 const pedido = criaPedido(url);
 const password = crypto.randomBytes(12).toString('hex');
 
@@ -63,6 +63,15 @@ async function registar(nome, papel) {
   const email = `${nome.toLowerCase()}@teste.test`;
   const r = await pedido('POST', '/auth/register', { corpo: { nome, email, password, papel } });
   return { id: r.json.user._id, token: r.json.token };
+}
+
+// Envia bytes para POST /images, como faz a app: o corpo é o próprio ficheiro,
+// e não JSON. Devolve { status, json }.
+async function enviarImagem(conta, bytes, tipo = 'image/jpeg') {
+  const headers = { 'Content-Type': tipo };
+  if (conta) headers.Authorization = `Bearer ${conta.token}`;
+  const res = await fetch(`${url}/api/v1/images`, { method: 'POST', headers, body: bytes });
+  return { status: res.status, json: await res.json().catch(() => null) };
 }
 
 // Liga um cliente Socket.IO e guarda tudo o que ele recebe.
@@ -537,6 +546,70 @@ async function main() {
   verifica('o admin também', doA(await pedido('GET', '/events', { token: admin.token })) > 0);
   r = await validar(orgA._id, 'validada', admin);
   verifica('validada outra vez, voltam a aparecer', doA(await pedido('GET', '/events')) > 0, r);
+
+  console.log('\nImagens');
+  // O servidor reconhece o tipo pelos primeiros bytes (a assinatura), por isso
+  // basta a assinatura seguida de bytes ao acaso.
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), crypto.randomBytes(3000)]);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), crypto.randomBytes(500)]);
+  r = await enviarImagem(null, jpeg);
+  verifica('enviar sem sessão -> 401', r.status === 401, r);
+  r = await enviarImagem(ana, jpeg);
+  verifica('estudante não envia imagens -> 403', r.status === 403, r);
+  r = await enviarImagem(contaA, jpeg);
+  const foto = r.json?.url;
+  verifica('organização envia um JPEG -> 201 com o caminho',
+    r.status === 201 && /^\/api\/v1\/images\/[0-9a-f]{24}$/.test(foto), r);
+
+  let res = await fetch(url + foto);
+  const devolvida = Buffer.from(await res.arrayBuffer());
+  verifica('qualquer pessoa a vê, com os mesmos bytes e o tipo certo',
+    res.status === 200 && devolvida.equals(jpeg) && res.headers.get('content-type') === 'image/jpeg');
+  verifica('... com cache longa e sem o browser adivinhar o tipo',
+    /immutable/.test(res.headers.get('cache-control')) && res.headers.get('x-content-type-options') === 'nosniff');
+  r = await enviarImagem(contaA, png, 'image/jpeg');
+  res = await fetch(url + r.json?.url);
+  verifica('o tipo vem dos bytes e não do cabeçalho: um PNG enviado como JPEG sai como PNG',
+    r.status === 201 && res.headers.get('content-type') === 'image/png', r);
+
+  r = await enviarImagem(contaA, Buffer.from('<html><script>alert(1)</script></html>'));
+  verifica('HTML com o cabeçalho de um JPEG -> 400', r.status === 400 && /JPEG, PNG ou WebP/.test(r.json?.erro), r);
+  r = await enviarImagem(contaA, Buffer.from('GIF89a, uma imagem animada'), 'image/gif');
+  verifica('outro tipo de imagem (GIF) -> 400', r.status === 400, r);
+  r = await pedido('POST', '/images', { token: contaA.token, corpo: { url: 'https://exemplo.pt/a.png' } });
+  verifica('JSON em vez da imagem -> 400', r.status === 400, r);
+  r = await enviarImagem(contaA, Buffer.alloc(0));
+  verifica('corpo vazio -> 400', r.status === 400, r);
+  r = await enviarImagem(contaA, Buffer.concat([jpeg, Buffer.alloc(1024 * 1024)]));
+  verifica('mais de 1 MB -> 413', r.status === 413 && r.json?.erro === 'A imagem tem mais de 1 MB.', r);
+  r = await publicar(contaA, { descricao: 'a'.repeat(200 * 1024) });
+  verifica('JSON com mais de 100 KB -> 413 (antes dava 500)', r.status === 413 && r.json?.erro === 'O pedido é demasiado grande.', r);
+  r = await pedido('GET', '/health');
+  verifica('... e o servidor continua de pé', r.json?.ok === true, r);
+  r = await pedido('GET', `/images/${new mongoose.Types.ObjectId()}`);
+  verifica('imagem que não existe -> 404', r.status === 404, r);
+  r = await pedido('GET', '/images/abc');
+  verifica('id mal formado -> 400', r.status === 400, r);
+
+  r = await publicar(contaA, { titulo: 'Com fotografia', imagem: foto });
+  const comFoto = r.json;
+  verifica('publicar um evento com a imagem enviada', r.status === 201 && comFoto.imagem === foto, r);
+  r = await pedido('PATCH', `/organizations/${orgA._id}`, { token: contaA.token, corpo: { logotipo: foto } });
+  verifica('... e usá-la como logótipo', r.status === 200 && r.json.logotipo === foto, r);
+  const errados = ['/api/v1/images/abc', `${foto}/../../users/me`, `${foto} `.repeat(2), 'http://exemplo.pt/a.jpg', 'javascript:alert(1)'];
+  const respostas = await Promise.all(errados.map((imagem) =>
+    pedido('PATCH', `/events/${comFoto._id}`, { token: contaA.token, corpo: { imagem } })));
+  verifica('outros caminhos e links sem https -> 400',
+    respostas.every((resposta) => resposta.status === 400 && 'imagem' in resposta.json.detalhes), respostas.map((x) => x.json));
+  r = await pedido('PATCH', `/events/${comFoto._id}`, { token: contaA.token, corpo: { imagem: '' } });
+  verifica('tirar a imagem do evento', r.status === 200 && !r.json.imagem, r);
+
+  // Em vez de enviar 30 imagens pela API, criam-se na base.
+  await Image.insertMany(Array.from({ length: 30 }, () => ({ dados: png, tipo: 'image/png', dono: contaB.id })));
+  r = await enviarImagem(contaB, jpeg);
+  verifica('mais de 30 imagens em 24 horas -> 429', r.status === 429, r);
+  r = await enviarImagem(contaA, jpeg);
+  verifica('... e o limite é de cada conta', r.status === 201, r);
 
   console.log('');
   r = await pedido('DELETE', `/organizations/${orgA._id}/follow`, { token: ana.token });

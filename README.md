@@ -7,7 +7,7 @@ Aplicação web para os estudantes da UNIPVC descobrirem os eventos dos núcleos
 ## O que já faz
 
 - **Estudante:** segue organizações, recebe os eventos novos no feed sem recarregar, filtra a agenda por dia e categoria, marca "Vou" ou "Tenho interesse" e comenta os eventos ao vivo. No separador Avisos tem as novidades, as alterações e os cancelamentos, com um contador dos que estão por ler que sobe em tempo real.
-- **Organização:** pede a validação e, depois de validada, publica, edita e cancela eventos. Envia avisos aos seguidores e, se forem sobre um evento, também a quem o marcou. Responde às perguntas nos comentários e pode apagá-los. Quando a hora ou o local de um evento mudam, ou quando é cancelado, quem o marcou é avisado sem a organização ter de fazer mais nada.
+- **Organização:** pede a validação e, depois de validada, publica, edita e cancela eventos, com uma fotografia ou o cartaz escolhidos no telemóvel (a app reduz a imagem antes de a enviar). Envia avisos aos seguidores e, se forem sobre um evento, também a quem o marcou. Responde às perguntas nos comentários e pode apagá-los. Quando a hora ou o local de um evento mudam, ou quando é cancelado, quem o marcou é avisado sem a organização ter de fazer mais nada.
 - **Administrador:** valida ou rejeita as organizações.
 - **Visitante:** vê a agenda, os eventos, os comentários, os avisos e as organizações sem criar conta.
 
@@ -26,7 +26,7 @@ Aplicação web para os estudantes da UNIPVC descobrirem os eventos dos núcleos
 
 - `server/`: Express, Mongoose e Socket.IO (API em `/api/v1`). Dentro de `server/src/`:
   - `index.js`: arranca o servidor e liga as rotas;
-  - `routes/`: um ficheiro por recurso (contas, organizações, eventos, feed, comentários, avisos, notificações);
+  - `routes/`: um ficheiro por recurso (contas, organizações, eventos, feed, comentários, avisos, notificações, imagens);
   - `middleware/`: sessão, papéis, organização de quem publica e tratamento de erros;
   - `services/`: o que várias rotas partilham (formato dos eventos e notificações);
   - `realtime.js`: ligação e salas do Socket.IO;
@@ -78,7 +78,7 @@ Iniciar sessão com `estudante@demo.test` e o `DEMO_PASSWORD` do `.env`.
 Outros comandos (dentro de `server/`):
 
 - `npm run seed`: cria ou atualiza a conta de admin, dois estudantes, quatro organizações fictícias, 15 eventos (passados, a decorrer e futuros), alguns comentários e três avisos, que ficam por ler. As datas contam a partir do dia de hoje, por isso convém corrê-lo antes de cada sessão de testes. Usa a base do `MONGODB_URI`, que é a mesma do site público.
-- `npm run test:api`: testa organizações, eventos, seguir, "Vou", feed, notificações, avisos, comentários e tempo real. Arranca o seu próprio servidor e usa uma base à parte, que apaga no fim, por isso não precisa de mais nada a correr nem mexe no site público.
+- `npm run test:api`: testa organizações, eventos, seguir, "Vou", feed, notificações, avisos, comentários, imagens e tempo real. Arranca o seu próprio servidor e usa uma base à parte, que apaga no fim, por isso não precisa de mais nada a correr nem mexe no site público.
 - `npm run test:socket [url]`: testa a ligação em tempo real, com e sem sessão iniciada (com o servidor a correr).
 - `npm run test:auth [url]`: testa o registo, o login, o 401 e o 403 (com o servidor a correr). Cada execução cria uma conta de teste `teste-...@teste.test`.
 
@@ -111,7 +111,7 @@ Só os nomes; os valores ficam no `.env` local e no painel do serviço de deploy
 
 ## API
 
-Todos os caminhos começam por `/api/v1` e trocam JSON. A sessão vai no cabeçalho `Authorization: Bearer <token>`, com o token devolvido pelo registo ou pelo login (válido 7 dias).
+Todos os caminhos começam por `/api/v1` e trocam JSON, exceto o envio e a leitura das imagens. A sessão vai no cabeçalho `Authorization: Bearer <token>`, com o token devolvido pelo registo ou pelo login (válido 7 dias).
 
 | Verbo | Caminho | Quem pode | O que faz |
 |---|---|---|---|
@@ -143,9 +143,11 @@ Todos os caminhos começam por `/api/v1` e trocam JSON. A sessão vai no cabeça
 | GET | `/notifications` | com sessão | as próprias notificações, 20 de cada vez, e quantas estão por ler |
 | PATCH | `/notifications/read-all` | com sessão | marca todas como lidas |
 | PATCH | `/notifications/:id/read` | com sessão | marca uma como lida |
+| POST | `/images` | organização | envia uma imagem (o corpo é o próprio ficheiro, JPEG, PNG ou WebP, até 1 MB; 30 por conta a cada 24 horas) e devolve o caminho para pôr no evento ou no logótipo |
+| GET | `/images/:id` | todos | a imagem |
 | GET | `/health` | todos | estado do servidor e da ligação à base de dados |
 
-Os erros têm todos o mesmo formato, `{ "erro": "...", "detalhes": { "campo": "..." } }`, com um destes códigos: 400 (dados inválidos), 401 (sem sessão), 403 (sem permissão), 404 (não existe) ou 409 (conflito, por exemplo um email repetido ou um evento já cancelado).
+Os erros têm todos o mesmo formato, `{ "erro": "...", "detalhes": { "campo": "..." } }`, com um destes códigos: 400 (dados inválidos), 401 (sem sessão), 403 (sem permissão), 404 (não existe), 409 (conflito, por exemplo um email repetido ou um evento já cancelado), 413 (imagem com mais de 1 MB) ou 429 (demasiadas imagens num dia).
 
 ### Tempo real
 
@@ -172,6 +174,7 @@ erDiagram
     Organization ||--o{ Announcement : "publica"
     Event |o--o{ Announcement : "pode ter"
     User ||--o{ Notification : "recebe"
+    User ||--o{ Image : "envia"
 ```
 
 | Modelo | O que guarda |
@@ -179,6 +182,7 @@ erDiagram
 | `User` | nome, email, hash da palavra-passe e papel (`estudante`, `organizacao` ou `admin`) |
 | `Organization` | nome, descrição, tipo, logótipo, estado da validação e a conta que a gere (uma organização por conta) |
 | `Event` | título, descrição, categoria, início, fim, local, imagem, organização e estado (`ativo` ou `cancelado`, com o motivo) |
+| `Image` | uma imagem enviada pela app: os bytes, o tipo e quem a enviou. O evento e a organização guardam só o caminho (`/api/v1/images/<id>`) ou um link `https` |
 | `Follow` | que estudante segue que organização (um índice único impede repetidos) |
 | `Attendance` | o "Vou" ou o "Tenho interesse" de um estudante num evento (só um por evento) |
 | `Comment` | evento, autor e texto |

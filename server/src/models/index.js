@@ -9,4 +9,5 @@ module.exports = {
   Comment: require('./Comment'),
   Announcement: require('./Announcement'),
   Notification: require('./Notification'),
+  Image: require('./Image'),
 };

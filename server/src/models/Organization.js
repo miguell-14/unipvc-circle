@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const LINK_IMAGEM = require('../utils/imageLink');
 
 const organizationSchema = new mongoose.Schema(
   {
@@ -15,12 +16,12 @@ const organizationSchema = new mongoose.Schema(
       trim: true,
       maxlength: [1000, 'A descrição tem no máximo 1000 caracteres.'],
     },
-    // Opcional. É um link https, pelas mesmas razões da imagem do evento.
+    // Opcional. Guarda-se como a imagem do evento (ver Event.js).
     logotipo: {
       type: String,
       trim: true,
       maxlength: [500, 'O link do logótipo tem no máximo 500 caracteres.'],
-      match: [/^https:\/\/\S+$/, 'O link do logótipo tem de começar por https://.'],
+      match: [LINK_IMAGEM, 'O logótipo tem de ser enviado pela app ou ser um link https://.'],
     },
     tipo: {
       type: String,

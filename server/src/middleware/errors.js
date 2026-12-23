@@ -58,6 +58,13 @@ function errorHandler(err, req, res, next) {
     return res.status(400).json({ erro: 'O corpo do pedido não é JSON válido.' });
   }
 
+  // O corpo passou do limite: 1 MB nas imagens (routes/images.js) e 100 KB no
+  // JSON, o valor por omissão do express.json().
+  if (err.type === 'entity.too.large') {
+    const erro = req.is('image/*') ? 'A imagem tem mais de 1 MB.' : 'O pedido é demasiado grande.';
+    return res.status(413).json({ erro });
+  }
+
   // Qualquer outra coisa é um erro nosso: regista-se no log (no Render, em
   // Logs) e o cliente recebe uma mensagem genérica, sem detalhes internos.
   console.error(err);

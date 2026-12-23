@@ -22,15 +22,22 @@ export class ApiError extends Error {
 
 // api('/events')
 // api('/events', { metodo: 'POST', corpo: { titulo: '...' } })
+// api('/images', { metodo: 'POST', corpo: ficheiro }): um ficheiro (Blob) vai
+// tal como está, com o seu tipo (por exemplo image/jpeg), e não como JSON.
 export async function api(caminho, { metodo = 'GET', corpo } = {}) {
   const token = readToken();
+  const ficheiro = corpo instanceof Blob;
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (corpo) headers['Content-Type'] = 'application/json';
+  if (corpo) headers['Content-Type'] = ficheiro ? corpo.type : 'application/json';
 
   let res;
   try {
-    res = await fetch(`/api/v1${caminho}`, { method: metodo, headers, body: corpo && JSON.stringify(corpo) });
+    res = await fetch(`/api/v1${caminho}`, {
+      method: metodo,
+      headers,
+      body: corpo && (ficheiro ? corpo : JSON.stringify(corpo)),
+    });
   } catch {
     throw new ApiError(0, { erro: 'Sem ligação ao servidor. Confirma a tua internet e tenta outra vez.' });
   }
