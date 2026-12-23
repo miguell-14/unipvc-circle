@@ -11,6 +11,7 @@ import AnnouncementPage from './pages/AnnouncementPage.jsx';
 import OrganizationsPage from './pages/OrganizationsPage.jsx';
 import OrganizationPage from './pages/OrganizationPage.jsx';
 import NotificationsPage from './pages/NotificationsPage.jsx';
+import EditProfilePage from './pages/EditProfilePage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import ManagePage from './pages/ManagePage.jsx';
 import EditOrganizationPage from './pages/EditOrganizationPage.jsx';
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="/organizacao/:id" element={<OrganizationPage />} />
         <Route element={<RequireSession />}>
           <Route path="/perfil" element={<ProfilePage />} />
+          <Route path="/perfil/editar" element={<EditProfilePage />} />
         </Route>
         <Route element={<RequireSession papel="estudante" />}>
           <Route path="/avisos" element={<NotificationsPage />} />

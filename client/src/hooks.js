@@ -87,7 +87,7 @@ export function useForm(fn) {
     setAEnviar(true); // desativa o botão: dois toques não criam dois eventos
     setErro(null);
     try {
-      await fn(dados);
+      await fn(dados, form.current); // o formulário, para quem o quiser limpar (form.reset())
     } catch (err) {
       setErro(err);
     } finally {

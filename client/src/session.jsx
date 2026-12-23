@@ -4,7 +4,7 @@ import { clearCache } from './hooks.js';
 
 const SessionContext = createContext(null);
 
-// const { user, iniciar, sair } = useSession();
+// const { user, iniciar, sair, atualizar } = useSession();
 // user: undefined enquanto se confirma o token, null se não houver sessão.
 export const useSession = () => useContext(SessionContext);
 
@@ -25,6 +25,9 @@ export function SessionProvider({ children }) {
     setUser(resposta.user);
   }, []);
 
+  // Depois de editar o perfil: a API devolve o utilizador atualizado.
+  const atualizar = useCallback((novo) => setUser(novo), []);
+
   // Ao abrir a app, pergunta ao servidor se o token guardado ainda serve.
   // Se já tiver expirado, o api.js chama o sair().
   const confirmar = useCallback(() => {
@@ -39,5 +42,5 @@ export function SessionProvider({ children }) {
     if (readToken()) confirmar();
   }, [sair, confirmar]);
 
-  return <SessionContext value={{ user, erro, iniciar, sair, confirmar }}>{children}</SessionContext>;
+  return <SessionContext value={{ user, erro, iniciar, sair, confirmar, atualizar }}>{children}</SessionContext>;
 }
