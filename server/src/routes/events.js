@@ -164,6 +164,29 @@ router.put(
   })
 );
 
+// GET /api/v1/events/:id/attendees
+// Quem marcou "Vou" e quem marcou "Tenho interesse": { vou: [...], interesse: [...] },
+// cada pessoa com o _id, o nome e a fotografia (nunca o email), pela ordem em
+// que marcou. Só com sessão: um visitante vê apenas os números.
+router.get(
+  '/:id/attendees',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    // O mesmo 404 da página do evento, se o utilizador não o puder ver.
+    const evento = await findVisibleEvent(req.params.id, req.user);
+    const marcacoes = await Attendance.find({ evento: evento._id })
+      .sort({ createdAt: 1 })
+      .populate('utilizador', 'nome foto');
+
+    const pessoas = { vou: [], interesse: [] };
+    for (const { tipo, utilizador } of marcacoes) {
+      // Uma conta apagada deixa a marcação sem utilizador: não se mostra.
+      if (utilizador) pessoas[tipo].push(utilizador);
+    }
+    res.json(pessoas);
+  })
+);
+
 // DELETE /api/v1/events/:id/attendance
 // Também responde 200 se não houvesse nada marcado: o resultado é o mesmo.
 router.delete(
