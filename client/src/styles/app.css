@@ -240,6 +240,20 @@ a.organizacao, .organizacao a { color: var(--texto-suave); text-decoration: none
 }
 .faixa button[aria-pressed='true'] { border-color: var(--azul); background: var(--azul); color: #fff; }
 .filtro { padding: 0 16px; border-radius: 22px; }
+
+/* Caixa de pesquisa do Explorar, com a lupa desenhada por cima, à esquerda. */
+.pesquisa { position: relative; margin: 12px var(--espaco) 2px; }
+.pesquisa svg { position: absolute; left: 14px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%); color: var(--texto-suave); pointer-events: none; }
+.pesquisa input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px 0 44px;
+  border: 1px solid #8fa3af;
+  border-radius: 23px;
+  background: var(--superficie);
+  font: inherit;
+  color: inherit;
+}
 .dia { min-width: 52px; padding: 6px 4px; border-radius: 12px; line-height: 1.2; }
 .dia strong { display: block; font-size: 1.125rem; }
 
