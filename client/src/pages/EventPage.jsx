@@ -7,6 +7,7 @@ import { useSocketEvent } from '../realtime.jsx';
 import { useSession } from '../session.jsx';
 import { useToast } from '../toast.jsx';
 import Announcements from '../components/Announcements.jsx';
+import Attendees from '../components/Attendees.jsx';
 import AttendanceButtons from '../components/AttendanceButtons.jsx';
 import CancelEventDialog from '../components/CancelEventDialog.jsx';
 import Comments from '../components/Comments.jsx';
@@ -45,7 +46,6 @@ export default function EventPage() {
     );
   }
 
-  const { vou, interesse } = evento.contagens;
   const estado = eventState(evento, agora);
   const aberto = estado === 'futuro' || estado === 'decorrer';
   const meu = evento.organizacao.dono === user?._id;
@@ -90,8 +90,7 @@ export default function EventPage() {
         </Link>
 
         <p className="contagens">
-          <span><strong>{vou}</strong> {vou === 1 ? 'vai' : 'vão'}</span>
-          <span><strong>{interesse}</strong> com interesse</span>
+          <Attendees evento={evento} />
           {comentarios.dados && (
             <button type="button" onClick={() => seccaoComentarios.current.scrollIntoView()}>
               <CommentCount {...comentarios.dados} />
