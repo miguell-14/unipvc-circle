@@ -80,9 +80,7 @@ export default function EventPage() {
         </ul>
 
         {/* Antes da descrição: um aviso pode dizer que a sala ou a hora mudou. */}
-        <Announcements filtro={`evento=${id}`} semEvento>
-          {meu && <Link to={`/gerir/evento/${id}/aviso`} className="botao"><Megaphone aria-hidden="true" />Enviar aviso</Link>}
-        </Announcements>
+        <Announcements filtro={`evento=${id}`} semEvento />
 
         {evento.descricao && <p className="descricao">{evento.descricao}</p>}
 
@@ -105,12 +103,18 @@ export default function EventPage() {
       {aberto && (!user || user.papel === 'estudante') && (
         <AttendanceButtons evento={evento} onChange={(resposta) => setDados((atual) => ({ ...atual, ...resposta }))} />
       )}
+      {/* As ações da organização dona, juntas em baixo. Um aviso também se pode
+          enviar sobre um evento cancelado ou terminado (por exemplo, para explicar
+          o cancelamento); editar e cancelar, só enquanto está aberto. */}
+      {meu && (
+        <div className="barra barra--dona">
+          <Link to={`/gerir/evento/${id}/aviso`} className="botao"><Megaphone aria-hidden="true" />Enviar aviso</Link>
+          {aberto && <Link to={`/gerir/evento/${id}`} className="botao"><Pencil aria-hidden="true" />Editar</Link>}
+          {aberto && <button type="button" className="botao botao--perigo" onClick={() => dialogo.current.showModal()}>Cancelar evento</button>}
+        </div>
+      )}
       {aberto && meu && (
         <>
-          <div className="barra">
-            <Link to={`/gerir/evento/${id}`} className="botao"><Pencil aria-hidden="true" />Editar</Link>
-            <button type="button" className="botao botao--perigo" onClick={() => dialogo.current.showModal()}>Cancelar evento</button>
-          </div>
           <CancelEventDialog ref={dialogo} evento={evento} onCancel={(cancelado) => {
             setDados(() => cancelado);
             mostrar('Evento cancelado. Os avisos foram enviados.');
