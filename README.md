@@ -7,7 +7,7 @@ Aplicação web para os estudantes da UNIPVC descobrirem os eventos dos núcleos
 ## O que já faz
 
 - **Estudante:** segue organizações, recebe os eventos novos no feed sem recarregar, filtra a agenda por dia e categoria, marca "Vou" ou "Tenho interesse" e comenta os eventos ao vivo. No separador Avisos tem as novidades, as alterações e os cancelamentos, com um contador dos que estão por ler que sobe em tempo real.
-- **Organização:** pede a validação e, depois de validada, publica, edita e cancela eventos, com uma fotografia ou o cartaz escolhidos no telemóvel (a app reduz a imagem antes de a enviar). Envia avisos aos seguidores e, se forem sobre um evento, também a quem o marcou. Responde às perguntas nos comentários e pode apagá-los. Quando a hora ou o local de um evento mudam, ou quando é cancelado, quem o marcou é avisado sem a organização ter de fazer mais nada.
+- **Organização:** pede a validação e, depois de validada, publica, edita e cancela eventos, com uma fotografia ou o cartaz escolhidos no telemóvel (a organização enquadra-a numa moldura e a app reduz a imagem antes de a enviar). Envia avisos aos seguidores e, se forem sobre um evento, também a quem o marcou. Responde às perguntas nos comentários e pode apagá-los. Quando a hora ou o local de um evento mudam, ou quando é cancelado, quem o marcou é avisado sem a organização ter de fazer mais nada.
 - **Administrador:** valida ou rejeita as organizações.
 - **Visitante:** vê a agenda, os eventos, os comentários, os avisos e as organizações sem criar conta.
 
