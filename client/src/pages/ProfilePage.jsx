@@ -1,8 +1,10 @@
 import { Link } from 'react-router';
-import { LogOut } from 'lucide-react';
+import { ExternalLink, LogOut, Pencil } from 'lucide-react';
+import { TIPOS } from '../format.js';
 import { useLoad } from '../hooks.js';
 import { useSession } from '../session.jsx';
 import EventSection from '../components/EventSection.jsx';
+import OrgAvatar from '../components/OrgAvatar.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { Empty, ErrorMessage, Loading } from '../components/States.jsx';
 
@@ -33,12 +35,39 @@ function MyEvents() {
   );
 }
 
+const ESTADOS = { validada: 'Validada', pendente: 'À espera de validação', rejeitada: 'Não validada' };
+
+// Para uma conta de organização: os dados do núcleo e onde os mudar.
+function MyOrganization() {
+  const { dados: org, erro, recarregar } = useLoad('/organizations/mine');
+  if (erro?.status === 404) return null; // ainda não a criou: o separador Organização trata disso
+  if (erro) return <ErrorMessage erro={erro} onRetry={recarregar} />;
+  if (!org) return <Loading />;
+
+  return (
+    <div className="pagina">
+      <section className="cartao perfil">
+        <OrgAvatar organizacao={org} grande />
+        <div className="perfil-texto">
+          <h2>{org.nome}</h2>
+          <p>{TIPOS[org.tipo]} · <span className={`situacao situacao--${org.estadoValidacao}`}>{ESTADOS[org.estadoValidacao]}</span></p>
+        </div>
+        {org.descricao && <p className="descricao">{org.descricao}</p>}
+      </section>
+      <Link to="/gerir/dados" className="botao"><Pencil aria-hidden="true" />Editar dados da organização</Link>
+      <Link to={`/organizacao/${org._id}`} className="botao"><ExternalLink aria-hidden="true" />Ver a página pública</Link>
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const { user, sair } = useSession();
   return (
     <>
-      <PageHeader titulo={user.nome} subtitulo={user.email} />
+      {/* Numa organização, o nome da conta ("Organização Demo") diz pouco: o título é "Perfil". */}
+      <PageHeader titulo={user.papel === 'organizacao' ? 'Perfil' : user.nome} subtitulo={user.email} />
       {user.papel === 'estudante' && <MyEvents />}
+      {user.papel === 'organizacao' && <MyOrganization />}
       <div className="pagina">
         <button type="button" className="botao" onClick={sair}>
           <LogOut aria-hidden="true" />Terminar sessão

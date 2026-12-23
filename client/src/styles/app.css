@@ -60,6 +60,8 @@ svg { width: 1.25em; height: 1.25em; flex-shrink: 0; }
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 16' preserveAspectRatio='none'%3E%3Cpath d='M0 9C70-3 130-1 220 8s180 10 260-3v11H0z' fill='%23eef3f6'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 .topo-texto { flex: 1; min-width: 0; }
+/* O logótipo no topo azul (separador Organização): a linha branca separa-o do fundo. */
+.topo .avatar { box-shadow: 0 0 0 2px rgb(255 255 255 / 0.8); }
 .topo-texto p { margin-top: 2px; font-size: 0.875rem; color: #d5e7f2; }
 
 .nav {
@@ -212,6 +214,13 @@ a.organizacao, .organizacao a { color: var(--texto-suave); text-decoration: none
 .perfil { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: var(--espaco); }
 .perfil .contagens { flex: 1; }
 .perfil .descricao { flex-basis: 100%; }
+/* Perfil da organização: nome, tipo e estado da validação ao lado do logótipo. */
+.perfil-texto { flex: 1; min-width: 0; }
+.perfil-texto p { margin-top: 2px; font-size: 0.875rem; color: var(--texto-suave); }
+.situacao { font-weight: 600; }
+.situacao--validada { color: var(--texto-turquesa); }
+.situacao--pendente { color: var(--texto-laranja); }
+.situacao--rejeitada { color: var(--erro); }
 
 .pedido { display: flex; align-items: center; gap: 12px; }
 .pedido div { min-width: 0; }
@@ -270,6 +279,9 @@ a.organizacao, .organizacao a { color: var(--texto-suave); text-decoration: none
   border-top: 1px solid var(--linha);
 }
 .barra .botao { flex: 1; padding: 0 10px; white-space: nowrap; }
+/* Na página do evento da própria organização: "Enviar aviso" ocupa a linha de cima. */
+.barra--dona { flex-wrap: wrap; }
+.barra--dona .botao:first-child { flex-basis: 100%; }
 
 /* ---------- Formulários ---------- */
 form { display: grid; gap: var(--espaco); }

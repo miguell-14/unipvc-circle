@@ -10,10 +10,12 @@ export function BackButton() {
   );
 }
 
-export default function PageHeader({ titulo, subtitulo, voltar = false, children }) {
+// "imagem" aparece antes do título (por exemplo, o logótipo da organização).
+export default function PageHeader({ titulo, subtitulo, voltar = false, imagem, children }) {
   return (
     <header className="topo">
       {voltar && <BackButton />}
+      {imagem}
       <div className="topo-texto">
         <h1>{titulo}</h1>
         {subtitulo && <p>{subtitulo}</p>}

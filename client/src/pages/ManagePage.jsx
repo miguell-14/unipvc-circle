@@ -1,10 +1,10 @@
 import { Link } from 'react-router';
-import { Megaphone, Pencil, Plus } from 'lucide-react';
-import { TIPOS } from '../format.js';
+import { Megaphone, Plus } from 'lucide-react';
 import { useLoad } from '../hooks.js';
 import { useSocketEvent } from '../realtime.jsx';
 import Announcements from '../components/Announcements.jsx';
 import EventSection from '../components/EventSection.jsx';
+import OrgAvatar from '../components/OrgAvatar.jsx';
 import OrganizationForm from '../components/OrganizationForm.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { Empty, ErrorMessage, Loading } from '../components/States.jsx';
@@ -54,11 +54,8 @@ export default function ManagePage() {
 
   return (
     <>
-      <PageHeader titulo={org.nome} subtitulo={TIPOS[org.tipo]}>
-        <Link to="/gerir/dados" className="botao-redondo" aria-label="Editar os dados da organização">
-          <Pencil aria-hidden="true" />
-        </Link>
-      </PageHeader>
+      {/* Só o logótipo e o nome. Os dados da organização editam-se no Perfil. */}
+      <PageHeader titulo={org.nome} imagem={<OrgAvatar organizacao={org} />} />
       <div className="pagina">
         {aviso && <p className={`aviso aviso--${estado}`}><strong>{aviso.titulo}</strong> {aviso.texto}</p>}
         {estado === 'rejeitada' && (
