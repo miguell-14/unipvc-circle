@@ -1,5 +1,6 @@
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import { Bell, CalendarDays, House, LogIn, Megaphone, Search, ShieldCheck, User } from 'lucide-react';
+import { useLoad } from '../hooks.js';
 import { useNotifications } from '../notifications.jsx';
 import { useSession } from '../session.jsx';
 
@@ -23,15 +24,28 @@ function UnreadBadge() {
   return <span className="contador">{naoLidas > 99 ? '99+' : naoLidas}<span className="so-leitor"> por ler</span></span>;
 }
 
+// O ícone do separador Perfil: a fotografia da pessoa ou, numa conta de
+// organização, o logótipo. Sem imagem, fica o ícone normal.
+function ProfileIcon({ user }) {
+  // A organização vem da mesma cache que o Perfil e o "Editar dados" usam.
+  // A BottomNav volta a montar este componente a cada mudança de ecrã (key em
+  // baixo): lê logo a cache, já com o logótipo novo se tiver sido mudado.
+  const org = useLoad(user.papel === 'organizacao' ? '/organizations/mine' : null).dados;
+  const imagem = user.papel === 'organizacao' ? org?.logotipo : user.foto;
+  if (!imagem) return <User aria-hidden="true" />;
+  return <img className="nav-foto" src={imagem} alt="" />;
+}
+
 export default function BottomNav() {
   const { user } = useSession();
+  const { pathname } = useLocation();
   return (
     <nav className="nav" aria-label="Navegação principal">
       {SEPARADORES[user?.papel || 'visitante'].map(({ para, texto, Icone }) => (
         // O NavLink põe aria-current="page" no separador ativo; o CSS usa-o.
         // "end": sem ele, "/" ficava ativo em todos os ecrãs.
         <NavLink key={para} to={para} end={para === '/'}>
-          <Icone aria-hidden="true" />
+          {para === '/perfil' ? <ProfileIcon key={pathname} user={user} /> : <Icone aria-hidden="true" />}
           {texto}
           {para === '/avisos' && <UnreadBadge />}
         </NavLink>
