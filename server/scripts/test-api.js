@@ -555,7 +555,8 @@ async function main() {
   r = await enviarImagem(null, jpeg);
   verifica('enviar sem sessão -> 401', r.status === 401, r);
   r = await enviarImagem(ana, jpeg);
-  verifica('estudante não envia imagens -> 403', r.status === 403, r);
+  const fotoAna = r.json?.url;
+  verifica('o estudante também envia imagens (fotografia de perfil) -> 201', r.status === 201 && Boolean(fotoAna), r);
   r = await enviarImagem(contaA, jpeg);
   const foto = r.json?.url;
   verifica('organização envia um JPEG -> 201 com o caminho',
@@ -610,6 +611,40 @@ async function main() {
   verifica('mais de 30 imagens em 24 horas -> 429', r.status === 429, r);
   r = await enviarImagem(contaA, jpeg);
   verifica('... e o limite é de cada conta', r.status === 201, r);
+
+  console.log('\nPerfil');
+  r = await pedido('PATCH', '/users/me', { corpo: { nome: 'Sem sessão' } });
+  verifica('mudar o perfil sem sessão -> 401', r.status === 401, r);
+  r = await pedido('PATCH', '/users/me', { token: ana.token, corpo: { nome: 'Ana Silva', foto: fotoAna } });
+  verifica('mudar o nome e a fotografia', r.status === 200 && r.json.nome === 'Ana Silva' && r.json.foto === fotoAna, r);
+  r = await pedido('PATCH', '/users/me', { token: ana.token, corpo: { papel: 'admin', email: 'outro@teste.test', passwordHash: 'x' } });
+  verifica('o papel, o email e o hash não mudam por aqui',
+    r.status === 200 && r.json.papel === 'estudante' && r.json.email === 'ana@teste.test' && !('passwordHash' in r.json), r);
+  r = await pedido('PATCH', '/users/me', { token: ana.token, corpo: { nome: 'A', foto: 'javascript:alert(1)' } });
+  verifica('nome curto e fotografia inválida -> 400 com os dois erros',
+    r.status === 400 && 'nome' in r.json.detalhes && 'foto' in r.json.detalhes, r);
+  r = await pedido('GET', '/users/me', { token: ana.token });
+  verifica('... e nada mudou', r.json.nome === 'Ana Silva' && r.json.foto === fotoAna, r);
+  r = await pedido('POST', `/events/${comFoto._id}/comments`, { token: ana.token, corpo: { texto: 'Com fotografia!' } });
+  verifica('o comentário traz a fotografia do autor (e não o email)',
+    r.status === 201 && r.json.autor.foto === fotoAna && !('email' in r.json.autor), r);
+  r = await pedido('PATCH', '/users/me', { token: ana.token, corpo: { foto: '' } });
+  verifica('tirar a fotografia', r.status === 200 && !r.json.foto, r);
+
+  const login = (pass) => pedido('POST', '/auth/login', { corpo: { email: 'ana@teste.test', password: pass } });
+  const novaPassword = crypto.randomBytes(12).toString('hex');
+  r = await pedido('PATCH', '/users/me/password', { token: ana.token, corpo: { atual: 'errada-errada', nova: novaPassword } });
+  verifica('mudar a palavra-passe com a atual errada -> 400 (e não 401)', r.status === 400 && 'atual' in r.json.detalhes, r);
+  r = await pedido('PATCH', '/users/me/password', { token: ana.token, corpo: { atual: { $ne: null }, nova: novaPassword } });
+  verifica('... com um objeto em vez da atual -> 400', r.status === 400, r);
+  r = await pedido('PATCH', '/users/me/password', { token: ana.token, corpo: { atual: password, nova: 'curta' } });
+  verifica('... com uma nova curta -> 400', r.status === 400 && 'nova' in r.json.detalhes, r);
+  r = await pedido('PATCH', '/users/me/password', { token: ana.token, corpo: { atual: password, nova: novaPassword } });
+  verifica('... com a atual certa -> 204', r.status === 204, r);
+  verifica('... a antiga deixa de entrar e a nova entra',
+    (await login(password)).status === 401 && (await login(novaPassword)).status === 200);
+  r = await pedido('GET', '/users/me', { token: ana.token });
+  verifica('... e a sessão aberta continua a funcionar', r.status === 200, r);
 
   console.log('');
   r = await pedido('DELETE', `/organizations/${orgA._id}/follow`, { token: ana.token });
