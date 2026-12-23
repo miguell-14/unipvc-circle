@@ -1,11 +1,12 @@
 import { Link } from 'react-router';
-import { ExternalLink, LogOut, Pencil } from 'lucide-react';
+import { ExternalLink, KeyRound, LogOut, Pencil } from 'lucide-react';
 import { TIPOS } from '../format.js';
 import { useLoad } from '../hooks.js';
 import { useSession } from '../session.jsx';
 import EventSection from '../components/EventSection.jsx';
 import OrgAvatar from '../components/OrgAvatar.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import UserAvatar from '../components/UserAvatar.jsx';
 import { Empty, ErrorMessage, Loading } from '../components/States.jsx';
 
 const GRUPOS = [
@@ -60,15 +61,35 @@ function MyOrganization() {
   );
 }
 
+// A própria pessoa: fotografia, nome e email, e onde os mudar.
+function MyAccount({ user }) {
+  return (
+    <div className="pagina">
+      <section className="cartao perfil">
+        <UserAvatar user={user} grande />
+        <div className="perfil-texto">
+          <h2>{user.nome}</h2>
+          <p>{user.email}</p>
+        </div>
+      </section>
+      <Link to="/perfil/editar" className="botao"><Pencil aria-hidden="true" />Editar perfil</Link>
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const { user, sair } = useSession();
+  const organizacao = user.papel === 'organizacao';
   return (
     <>
-      {/* Numa organização, o nome da conta ("Organização Demo") diz pouco: o título é "Perfil". */}
-      <PageHeader titulo={user.papel === 'organizacao' ? 'Perfil' : user.nome} subtitulo={user.email} />
+      {/* Numa organização, o nome da conta ("Organização Demo") diz pouco: mostra-se o núcleo. */}
+      <PageHeader titulo="Perfil" subtitulo={organizacao ? user.email : undefined} />
+      {organizacao ? <MyOrganization /> : <MyAccount user={user} />}
       {user.papel === 'estudante' && <MyEvents />}
-      {user.papel === 'organizacao' && <MyOrganization />}
       <div className="pagina">
+        {organizacao && (
+          <Link to="/perfil/editar" className="botao"><KeyRound aria-hidden="true" />Mudar a palavra-passe</Link>
+        )}
         <button type="button" className="botao" onClick={sair}>
           <LogOut aria-hidden="true" />Terminar sessão
         </button>
