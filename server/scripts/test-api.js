@@ -646,6 +646,28 @@ async function main() {
   r = await pedido('GET', '/users/me', { token: ana.token });
   verifica('... e a sessão aberta continua a funcionar', r.status === 200, r);
 
+  console.log('\nQuem vai');
+  const quem = (conta) => pedido('GET', `/events/${comFoto._id}/attendees`, { token: conta?.token });
+  r = await quem(null);
+  verifica('ver quem vai sem sessão -> 401', r.status === 401, r);
+  r = await quem(ana);
+  verifica('ninguém marcou: as duas listas vazias', r.status === 200 && r.json.vou.length === 0 && r.json.interesse.length === 0, r);
+  await pedido('PUT', `/events/${comFoto._id}/attendance`, { token: rui.token, corpo: { tipo: 'vou' } });
+  await pedido('PUT', `/events/${comFoto._id}/attendance`, { token: ana.token, corpo: { tipo: 'vou' } });
+  r = await quem(contaA);
+  verifica('duas pessoas vão, pela ordem em que marcaram', r.json.vou.map((p) => p.nome).join() === 'Rui,Ana Silva', r);
+  verifica('... só com o _id, o nome e a fotografia (sem email nem papel)',
+    r.json.vou.every((p) => Object.keys(p).every((k) => ['_id', 'nome', 'foto'].includes(k))), r.json.vou);
+  await pedido('PUT', `/events/${comFoto._id}/attendance`, { token: ana.token, corpo: { tipo: 'interesse' } });
+  r = await quem(rui);
+  verifica('a Ana muda para interesse: passa para a outra lista',
+    r.json.vou.map((p) => p.nome).join() === 'Rui' && r.json.interesse.map((p) => p.nome).join() === 'Ana Silva', r);
+  await pedido('DELETE', `/events/${comFoto._id}/attendance`, { token: ana.token });
+  r = await quem(rui);
+  verifica('... e desmarca: sai da lista', r.json.interesse.length === 0, r);
+  r = await pedido('GET', `/events/${new mongoose.Types.ObjectId()}/attendees`, { token: ana.token });
+  verifica('evento que não existe -> 404', r.status === 404, r);
+
   console.log('');
   r = await pedido('DELETE', `/organizations/${orgA._id}/follow`, { token: ana.token });
   verifica('deixar de seguir', r.json.aSeguir === false && r.json.seguidores === 0, r);
