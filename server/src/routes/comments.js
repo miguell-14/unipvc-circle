@@ -12,7 +12,7 @@ const HttpError = require('../utils/httpError');
 const router = express.Router();
 
 // O que se mostra de quem comentou. O email fica de fora: a lista é pública.
-const AUTOR = { path: 'autor', select: 'nome papel' };
+const AUTOR = { path: 'autor', select: 'nome papel foto' };
 
 // GET /api/v1/events/:id/comments?antes=&limite=
 // Os últimos comentários, do mais antigo para o mais recente. Para ver os

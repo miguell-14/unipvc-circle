@@ -1,6 +1,6 @@
 const express = require('express');
 const { Image } = require('../models');
-const { requireAuth, requireRole } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
 const asyncHandler = require('../utils/asyncHandler');
 const HttpError = require('../utils/httpError');
 
@@ -25,13 +25,13 @@ function detectType(bytes) {
 // POST /api/v1/images
 // O corpo são os bytes da imagem, e não JSON, com "Content-Type: image/jpeg",
 // image/png ou image/webp. Máximo 1 MB. Responde 201 { url }: o caminho a pôr
-// na imagem de um evento ou no logótipo da organização.
-// Só para contas de organização. Não precisa de estar validada, porque o
-// logótipo escolhe-se antes, ao criar a organização.
+// na imagem de um evento, no logótipo da organização ou na fotografia de perfil.
+// Qualquer conta com sessão (os estudantes também têm fotografia). A
+// organização não precisa de estar validada, porque o logótipo escolhe-se
+// antes, ao criar a organização. O limite de 30 por dia trava os abusos.
 router.post(
   '/',
   requireAuth,
-  requireRole('organizacao'),
   // Põe os bytes em req.body (um Buffer). Com mais de 1 MB, o pedido para
   // logo com 413 (ver middleware/errors.js), sem guardar o resto em memória.
   // Os outros tipos não são lidos e dão 400 em baixo.
