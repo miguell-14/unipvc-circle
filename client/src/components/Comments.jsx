@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { SendHorizontal, Trash2 } from 'lucide-react';
 import { api } from '../api.js';
-import { formatAgo, initials } from '../format.js';
+import { formatAgo } from '../format.js';
 import { useForm } from '../hooks.js';
 import { useEventRoom, useSocketEvent } from '../realtime.jsx';
 import { useSession } from '../session.jsx';
@@ -10,6 +10,7 @@ import { useToast } from '../toast.jsx';
 import Field from './Field.jsx';
 import LoadMoreButton from './LoadMoreButton.jsx';
 import OrgAvatar from './OrgAvatar.jsx';
+import UserAvatar from './UserAvatar.jsx';
 import { ErrorMessage } from './States.jsx';
 
 // Um comentário. Quando é a organização do evento a responder, aparece o nome
@@ -23,7 +24,7 @@ function Comment({ comentario, organizacao, agora, onDelete }) {
     <li className="comentario">
       {daOrganizacao
         ? <OrgAvatar organizacao={organizacao} />
-        : <span className="avatar avatar--pessoa" aria-hidden="true">{initials(nome)}</span>}
+        : <UserAvatar user={{ nome, foto: autor?.foto }} />}
       <div>
         <p className="comentario-autor">
           <strong>{nome}</strong>
