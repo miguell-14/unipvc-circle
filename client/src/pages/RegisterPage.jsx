@@ -26,7 +26,8 @@ export default function RegisterPage() {
         <Choice legenda="Tipo de conta" name="papel" opcoes={PAPEIS} inicial="estudante" onChange={setPapel} />
         <Field rotulo="O teu nome" name="nome" autoComplete="name" erro={erro?.detalhes?.nome}
           dica={papel === 'organizacao' ? 'O nome da organização escreves no passo seguinte.' : undefined} />
-        <Field rotulo="Email" name="email" type="email" autoComplete="username" erro={erro?.detalhes?.email} />
+        <Field rotulo="Email" name="email" type="email" autoComplete="username" erro={erro?.detalhes?.email}
+          dica="O teu email do IPVC, por exemplo nome@ipvc.pt ou nome@estg.ipvc.pt." />
         <PasswordField rotulo="Palavra-passe" name="password" autoComplete="new-password"
           dica="Pelo menos 8 caracteres." erro={erro?.detalhes?.password} />
         <button type="submit" className="botao botao--principal" disabled={aEnviar}>
