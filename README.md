@@ -106,6 +106,7 @@ Só os nomes; os valores ficam no `.env` local e no painel do serviço de deploy
 | `PORT` | Porta do servidor (o Render define-a sozinho) |
 | `MONGODB_URI` | Connection string do MongoDB Atlas |
 | `JWT_SECRET` | Segredo que assina os tokens de login, com pelo menos 32 caracteres. Sem ele o servidor não arranca. Gerar com `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` e usar um diferente no Render |
+| `BREVO_API_KEY`, `EMAIL_FROM` | Chave da API do Brevo e remetente confirmado no Brevo, para os emails de recuperação da palavra-passe. Sem elas, no computador o email aparece no terminal; no Render o pedido dá erro |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Conta de admin criada pelo `npm run seed`. Só no `.env` local |
 | `DEMO_PASSWORD` | Palavra-passe das contas de demonstração criadas pelo seed. Só no `.env` local. Tem de ser igual para todos os elementos do grupo: a base é a mesma, e cada `npm run seed` volta a gravar esta palavra-passe |
 
@@ -115,8 +116,10 @@ Todos os caminhos começam por `/api/v1` e trocam JSON, exceto o envio e a leitu
 
 | Verbo | Caminho | Quem pode | O que faz |
 |---|---|---|---|
-| POST | `/auth/register` | todos | cria uma conta de estudante ou de organização |
+| POST | `/auth/register` | todos | cria uma conta de estudante ou de organização, só com email do IPVC (`@ipvc.pt` ou de uma escola, como `@estg.ipvc.pt`) |
 | POST | `/auth/login` | todos | inicia sessão |
+| POST | `/auth/password/forgot` | todos | envia por email um código de 6 dígitos, válido 15 minutos (responde 204 exista ou não a conta) |
+| POST | `/auth/password/reset` | todos | com o código, muda a palavra-passe e inicia sessão (5 tentativas por código) |
 | GET | `/users/me` | com sessão | dados da própria conta |
 | PATCH | `/users/me` | com sessão | muda o nome e a fotografia de perfil |
 | PATCH | `/users/me/password` | com sessão | muda a palavra-passe (pede a atual) |
@@ -200,6 +203,6 @@ Render (Web Service), a partir da raiz do repositório. Cada merge na `main` faz
 
 - Build command: `cd client && npm install && npm run build && cd ../server && npm install`
 - Start command: `cd server && npm start`
-- Variáveis de ambiente: `MONGODB_URI` e `JWT_SECRET`
+- Variáveis de ambiente: `MONGODB_URI`, `JWT_SECRET`, `BREVO_API_KEY` e `EMAIL_FROM`
 
 Verificação: `GET /api/v1/health` deve responder `{"ok":true,...}` e a página inicial deve mostrar o login. Se aparecer "Falta construir o frontend", o build command está incompleto.
