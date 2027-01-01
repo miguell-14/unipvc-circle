@@ -161,6 +161,7 @@ A ligação Socket.IO usa o mesmo token e é recusada sem ele. Cada utilizador e
 | `event:new` | os seguidores da organização | é publicado um evento |
 | `notification:new` | o destinatário | um evento é publicado, alterado ou cancelado, uma organização envia um aviso ou há resposta à validação |
 | `comment:new`, `comment:deleted` | quem tem a página do evento aberta | alguém comenta ou apaga um comentário |
+| `attendance:update` | quem tem a página do evento aberta | alguém marca ou desmarca "Vou" ou "Tenho interesse" (leva as contagens novas) |
 
 ## Modelo de dados
 
