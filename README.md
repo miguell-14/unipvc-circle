@@ -48,6 +48,7 @@ Aplicação web para os estudantes da UNIPVC descobrirem os eventos dos núcleos
 | Endereço | Quem vê | O que é |
 |---|---|---|
 | `/entrar`, `/registar` | visitantes | login e criação de conta (estudante ou organização) |
+| `/confirmar`, `/recuperar`, `/repor` | visitantes | os links dos emails: confirmar o email e escolher uma palavra-passe nova |
 | `/` | todos | o ecrã inicial de cada papel: feed, organização ou validação |
 | `/agenda` | todos, mesmo sem conta | eventos por dia, com filtros (`?categoria=festas&dia=2026-12-17`) |
 | `/evento/:id` | todos, mesmo sem conta | detalhe, avisos, "Vou", "Tenho interesse" e comentários ao vivo; a organização dona edita, avisa e cancela |
@@ -80,7 +81,7 @@ Outros comandos (dentro de `server/`):
 - `npm run seed`: cria ou atualiza a conta de admin, dois estudantes, quatro organizações fictícias, 15 eventos (passados, a decorrer e futuros), alguns comentários e três avisos, que ficam por ler. As datas contam a partir do dia de hoje, por isso convém corrê-lo antes de cada sessão de testes. Usa a base do `MONGODB_URI`, que é a mesma do site público.
 - `npm run test:api`: testa organizações, eventos, seguir, "Vou", feed, notificações, avisos, comentários, imagens e tempo real. Arranca o seu próprio servidor e usa uma base à parte, que apaga no fim, por isso não precisa de mais nada a correr nem mexe no site público.
 - `npm run test:socket [url]`: testa a ligação em tempo real, com e sem sessão iniciada (com o servidor a correr).
-- `npm run test:auth [url]`: testa o registo, o login, o 401 e o 403 (com o servidor a correr). Cada execução cria uma conta de teste `teste-...@teste.test`.
+- `npm run test:auth [url]`: testa o registo inválido, o login, o 401 e o 403 (com o servidor a correr). Não cria contas, para não enviar emails; o login usa as contas do seed (precisa do `DEMO_PASSWORD`).
 
 Sem `url`, o `test:socket` e o `test:auth` usam http://localhost:3000. Para testar o site público: `npm run test:auth https://unipvc-circle.onrender.com`.
 
@@ -106,6 +107,8 @@ Só os nomes; os valores ficam no `.env` local e no painel do serviço de deploy
 | `PORT` | Porta do servidor (o Render define-a sozinho) |
 | `MONGODB_URI` | Connection string do MongoDB Atlas |
 | `JWT_SECRET` | Segredo que assina os tokens de login, com pelo menos 32 caracteres. Sem ele o servidor não arranca. Gerar com `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` e usar um diferente no Render |
+| `BREVO_API_KEY`, `EMAIL_FROM` | Chave da API do Brevo e remetente confirmado no Brevo, para os emails de confirmação e de recuperação da palavra-passe. Sem elas, no computador o email aparece no terminal; no Render o pedido dá erro |
+| `APP_URL` | Opcional: o endereço do site nos links dos emails. No Render não é preciso, porque a app usa o `RENDER_EXTERNAL_URL`, que o Render define sozinho; no computador é `http://localhost:PORT` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Conta de admin criada pelo `npm run seed`. Só no `.env` local |
 | `DEMO_PASSWORD` | Palavra-passe das contas de demonstração criadas pelo seed. Só no `.env` local. Tem de ser igual para todos os elementos do grupo: a base é a mesma, e cada `npm run seed` volta a gravar esta palavra-passe |
 
@@ -115,8 +118,12 @@ Todos os caminhos começam por `/api/v1` e trocam JSON, exceto o envio e a leitu
 
 | Verbo | Caminho | Quem pode | O que faz |
 |---|---|---|---|
-| POST | `/auth/register` | todos | cria uma conta de estudante ou de organização |
-| POST | `/auth/login` | todos | inicia sessão |
+| POST | `/auth/register` | todos | cria uma conta de estudante ou de organização, só com email do IPVC (`@ipvc.pt` ou de uma escola, como `@estg.ipvc.pt`), e envia o link de confirmação (válido 24 horas). Não inicia sessão |
+| POST | `/auth/login` | todos | inicia sessão (403 com `codigo: "email_por_confirmar"` se o email ainda não foi confirmado) |
+| POST | `/auth/confirm` | todos | com o token do link, confirma o email e inicia sessão |
+| POST | `/auth/confirm/resend` | todos | envia outra vez o link de confirmação (responde 204 exista ou não a conta) |
+| POST | `/auth/password/forgot` | todos | envia por email um link para escolher uma palavra-passe nova, válido 1 hora (responde 204 exista ou não a conta) |
+| POST | `/auth/password/reset` | todos | com o token do link, muda a palavra-passe e inicia sessão (cada link serve uma vez) |
 | GET | `/users/me` | com sessão | dados da própria conta |
 | PATCH | `/users/me` | com sessão | muda o nome e a fotografia de perfil |
 | PATCH | `/users/me/password` | com sessão | muda a palavra-passe (pede a atual) |
@@ -184,7 +191,8 @@ erDiagram
 
 | Modelo | O que guarda |
 |---|---|
-| `User` | nome, email, hash da palavra-passe, fotografia de perfil (opcional) e papel (`estudante`, `organizacao` ou `admin`) |
+| `User` | nome, email, se o email já foi confirmado, hash da palavra-passe, fotografia de perfil (opcional) e papel (`estudante`, `organizacao` ou `admin`) |
+| `EmailToken` | um link enviado por email (confirmar o email ou repor a palavra-passe): só o hash do token, o utilizador e a validade. O MongoDB apaga-o sozinho quando expira |
 | `Organization` | nome, descrição, tipo, logótipo, estado da validação e a conta que a gere (uma organização por conta) |
 | `Event` | título, descrição, categoria, início, fim, local, imagem, organização e estado (`ativo` ou `cancelado`, com o motivo) |
 | `Image` | uma imagem enviada pela app: os bytes, o tipo e quem a enviou. O evento, a organização e o utilizador guardam só o caminho (`/api/v1/images/<id>`) ou um link `https` |
@@ -200,6 +208,6 @@ Render (Web Service), a partir da raiz do repositório. Cada merge na `main` faz
 
 - Build command: `cd client && npm install && npm run build && cd ../server && npm install`
 - Start command: `cd server && npm start`
-- Variáveis de ambiente: `MONGODB_URI` e `JWT_SECRET`
+- Variáveis de ambiente: `MONGODB_URI`, `JWT_SECRET`, `BREVO_API_KEY` e `EMAIL_FROM`
 
 Verificação: `GET /api/v1/health` deve responder `{"ok":true,...}` e a página inicial deve mostrar o login. Se aparecer "Falta construir o frontend", o build command está incompleto.

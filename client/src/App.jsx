@@ -4,6 +4,9 @@ import Layout from './components/Layout.jsx';
 import { ErrorMessage, Loading } from './components/States.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
+import ConfirmPage from './pages/ConfirmPage.jsx';
 import FeedPage from './pages/FeedPage.jsx';
 import AgendaPage from './pages/AgendaPage.jsx';
 import EventPage from './pages/EventPage.jsx';
@@ -51,6 +54,9 @@ export default function App() {
     <Routes>
       <Route path="/entrar" element={<LoginPage />} />
       <Route path="/registar" element={<RegisterPage />} />
+      <Route path="/recuperar" element={<ForgotPasswordPage />} />
+      <Route path="/repor" element={<ResetPasswordPage />} />
+      <Route path="/confirmar" element={<ConfirmPage />} />
       <Route element={<Layout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/agenda" element={<AgendaPage />} />

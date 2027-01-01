@@ -29,6 +29,11 @@ const userSchema = new mongoose.Schema(
       required: true,
       select: false,
     },
+    // Só as contas criadas pelo registo começam a false: a pessoa tem de abrir
+    // o link que recebe no email (POST /auth/confirm). O valor por omissão é
+    // true para as contas que já existiam antes desta regra e para as do seed,
+    // que não têm o campo: o Mongoose dá-lhes o valor por omissão ao lê-las.
+    emailConfirmado: { type: Boolean, default: true },
     // Fotografia de perfil: o caminho devolvido por POST /images (ou um link
     // https://), como o logótipo das organizações. Aparece no Perfil, nos
     // comentários e no separador Perfil.

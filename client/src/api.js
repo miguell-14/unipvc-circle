@@ -12,11 +12,13 @@ let sessaoExpirada = () => {};
 export const onSessionExpired = (fn) => { sessaoExpirada = fn; };
 
 // "detalhes" tem a mensagem de cada campo, quando o erro é de validação.
+// "codigo" distingue alguns erros, por exemplo "email_por_confirmar" no login.
 export class ApiError extends Error {
-  constructor(status, { erro, detalhes = {} }) {
+  constructor(status, { erro, detalhes = {}, codigo }) {
     super(erro);
     this.status = status;
     this.detalhes = detalhes;
+    this.codigo = codigo;
   }
 }
 

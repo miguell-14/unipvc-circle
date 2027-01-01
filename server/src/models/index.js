@@ -10,4 +10,5 @@ module.exports = {
   Announcement: require('./Announcement'),
   Notification: require('./Notification'),
   Image: require('./Image'),
+  EmailToken: require('./EmailToken'),
 };
