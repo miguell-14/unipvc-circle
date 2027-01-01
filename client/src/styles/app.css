@@ -300,6 +300,13 @@ a.organizacao, .organizacao a { color: var(--texto-suave); text-decoration: none
 /* Na página do evento da própria organização: "Enviar aviso" ocupa a linha de cima. */
 .barra--dona { flex-wrap: wrap; }
 .barra--dona .botao:first-child { flex-basis: 100%; }
+/* "Apagar o evento": só para a organização dona, enquanto ninguém o marcou nem
+   comentou. O padding dá altura ao toque. */
+.apagar { font-size: var(--tamanho-s); }
+.apagar button {
+  padding: 12px 0; border: 0; background: none;
+  font: inherit; font-weight: 600; color: var(--erro); text-decoration: underline;
+}
 
 /* ---------- Formulários ---------- */
 form { display: grid; gap: var(--espaco); }
