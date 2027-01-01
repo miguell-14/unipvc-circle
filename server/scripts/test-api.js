@@ -29,9 +29,10 @@ const mongoose = require('mongoose');
 const { io } = require('socket.io-client');
 const modelos = require('../src/models');
 const { hashPassword } = require('../src/utils/password');
+const { setEmailTransport } = require('../src/services/email');
 const { criaPedido, verifica, resumo } = require('./helpers');
 
-const { User, Event, Follow, Attendance, Notification, Image } = modelos;
+const { User, Event, Follow, Attendance, Notification, Image, PasswordReset } = modelos;
 const pedido = criaPedido(url);
 const password = crypto.randomBytes(12).toString('hex');
 
@@ -60,7 +61,7 @@ async function preparar() {
 
 // Regista uma conta pela API e devolve { id, token }.
 async function registar(nome, papel) {
-  const email = `${nome.toLowerCase()}@teste.test`;
+  const email = `${nome.toLowerCase()}@teste.ipvc.pt`;
   const r = await pedido('POST', '/auth/register', { corpo: { nome, email, password, papel } });
   return { id: r.json.user._id, token: r.json.token };
 }
@@ -90,8 +91,8 @@ async function main() {
   let r;
 
   // O admin não se pode registar pela API, por isso é criado na base.
-  await User.create({ nome: 'Admin', email: 'admin@teste.test', papel: 'admin', passwordHash: await hashPassword(password) });
-  r = await pedido('POST', '/auth/login', { corpo: { email: 'admin@teste.test', password } });
+  await User.create({ nome: 'Admin', email: 'admin@teste.ipvc.pt', papel: 'admin', passwordHash: await hashPassword(password) });
+  r = await pedido('POST', '/auth/login', { corpo: { email: 'admin@teste.ipvc.pt', password } });
   const admin = { token: r.json.token };
   const ana = await registar('Ana', 'estudante');
   const rui = await registar('Rui', 'estudante');
@@ -129,7 +130,7 @@ async function main() {
   r = await pedido('GET', '/organizations?estado=pendente', { token: admin.token });
   verifica('o admin vê as pendentes', r.json.length === 1 && r.json[0]._id === orgA._id, r);
   verifica('... com o nome e o email de quem pediu, e mais nada',
-    r.json[0].dono?.email === 'contaa@teste.test' && Object.keys(r.json[0].dono).sort().join() === '_id,email,nome', r);
+    r.json[0].dono?.email === 'contaa@teste.ipvc.pt' && Object.keys(r.json[0].dono).sort().join() === '_id,email,nome', r);
   r = await pedido('GET', '/organizations?estado=pendente', { token: ana.token });
   verifica('para um estudante, "estado" é ignorado', r.json.length === 0, r);
 
@@ -657,9 +658,9 @@ async function main() {
   verifica('mudar o perfil sem sessão -> 401', r.status === 401, r);
   r = await pedido('PATCH', '/users/me', { token: ana.token, corpo: { nome: 'Ana Silva', foto: fotoAna } });
   verifica('mudar o nome e a fotografia', r.status === 200 && r.json.nome === 'Ana Silva' && r.json.foto === fotoAna, r);
-  r = await pedido('PATCH', '/users/me', { token: ana.token, corpo: { papel: 'admin', email: 'outro@teste.test', passwordHash: 'x' } });
+  r = await pedido('PATCH', '/users/me', { token: ana.token, corpo: { papel: 'admin', email: 'outro@teste.ipvc.pt', passwordHash: 'x' } });
   verifica('o papel, o email e o hash não mudam por aqui',
-    r.status === 200 && r.json.papel === 'estudante' && r.json.email === 'ana@teste.test' && !('passwordHash' in r.json), r);
+    r.status === 200 && r.json.papel === 'estudante' && r.json.email === 'ana@teste.ipvc.pt' && !('passwordHash' in r.json), r);
   r = await pedido('PATCH', '/users/me', { token: ana.token, corpo: { nome: 'A', foto: 'javascript:alert(1)' } });
   verifica('nome curto e fotografia inválida -> 400 com os dois erros',
     r.status === 400 && 'nome' in r.json.detalhes && 'foto' in r.json.detalhes, r);
@@ -671,7 +672,7 @@ async function main() {
   r = await pedido('PATCH', '/users/me', { token: ana.token, corpo: { foto: '' } });
   verifica('tirar a fotografia', r.status === 200 && !r.json.foto, r);
 
-  const login = (pass) => pedido('POST', '/auth/login', { corpo: { email: 'ana@teste.test', password: pass } });
+  const login = (pass) => pedido('POST', '/auth/login', { corpo: { email: 'ana@teste.ipvc.pt', password: pass } });
   const novaPassword = crypto.randomBytes(12).toString('hex');
   r = await pedido('PATCH', '/users/me/password', { token: ana.token, corpo: { atual: 'errada-errada', nova: novaPassword } });
   verifica('mudar a palavra-passe com a atual errada -> 400 (e não 401)', r.status === 400 && 'atual' in r.json.detalhes, r);
@@ -741,6 +742,76 @@ async function main() {
   await pedido('POST', `/events/${cancelado._id}/cancel`, { token: contaA.token, corpo: { motivoCancelamento: 'Engano.' } });
   r = await apagarEvento(contaA, cancelado);
   verifica('um cancelado sem ninguém também se apaga -> 204', r.status === 204, r);
+
+  console.log('\nRegisto só com email do IPVC');
+  const registo = (email) => pedido('POST', '/auth/register', { corpo: { nome: 'Nova', email, password } });
+  r = await registo('nova@gmail.com');
+  verifica('email de fora do IPVC -> 400 no campo email', r.status === 400 && /IPVC/.test(r.json.detalhes?.email), r);
+  r = await registo('nova@ipvc.pt.com');
+  verifica('... mesmo que tenha "ipvc.pt" no meio -> 400', r.status === 400, r);
+  r = await registo('nova@estg.ipvc.pt');
+  verifica('email de uma escola (@estg.ipvc.pt) -> 201', r.status === 201, r);
+
+  console.log('\nRecuperar a palavra-passe');
+  // Em vez de enviar, guarda os emails numa lista.
+  let emails = [];
+  setEmailTransport(async (email) => { emails.push(email); });
+  const rita = await registar('Rita', 'estudante');
+  const esqueci = (email) => pedido('POST', '/auth/password/forgot', { corpo: { email } });
+  const repor = (corpo) => pedido('POST', '/auth/password/reset', { corpo: { email: 'rita@teste.ipvc.pt', ...corpo } });
+  const codigoDe = (email) => email?.texto.match(/\b(\d{6})\b/)?.[1];
+  // Para pedir outro código sem esperar o minuto entre pedidos.
+  const saltarMinuto = () => PasswordReset.updateOne({}, { updatedAt: new Date(Date.now() - 61000) }, { timestamps: false });
+
+  r = await esqueci('');
+  verifica('sem email -> 400', r.status === 400, r);
+  r = await esqueci('ninguem@teste.ipvc.pt');
+  verifica('email sem conta -> 204, mas não envia nada', r.status === 204 && emails.length === 0, emails);
+  r = await esqueci('  RITA@teste.ipvc.pt ');
+  const codigo = codigoDe(emails[0]);
+  verifica('com conta -> 204 e um email com o código de 6 dígitos',
+    r.status === 204 && emails.length === 1 && emails[0].para === 'rita@teste.ipvc.pt' && Boolean(codigo), emails);
+  const guardado = await PasswordReset.findOne({ utilizador: rita.id });
+  verifica('a base guarda só um hash do código', guardado && !JSON.stringify(guardado).includes(codigo), guardado);
+  r = await esqueci('rita@teste.ipvc.pt');
+  verifica('pedir outra vez logo a seguir -> 204, mas não envia outro', r.status === 204 && emails.length === 1, emails.length);
+
+  const errado = codigo === '000000' ? '111111' : '000000';
+  r = await repor({ codigo: errado, nova: 'nova-pass-123' });
+  verifica('código errado -> 400 no campo codigo', r.status === 400 && 'codigo' in r.json.detalhes, r);
+  r = await repor({ codigo, nova: 'curta' });
+  verifica('palavra-passe nova curta -> 400 no campo nova', r.status === 400 && 'nova' in r.json.detalhes, r);
+  r = await repor({ codigo: { $ne: null }, nova: 'nova-pass-123' });
+  verifica('injeção NoSQL no código -> 400', r.status === 400, r);
+  r = await repor({ codigo, nova: 'nova-pass-123' });
+  verifica('código certo -> 200 com sessão iniciada', r.status === 200 && Boolean(r.json.token) && r.json.user.email === 'rita@teste.ipvc.pt', r);
+  const entraCom = async (pass) => (await pedido('POST', '/auth/login', { corpo: { email: 'rita@teste.ipvc.pt', password: pass } })).status;
+  verifica('... a nova entra e a antiga não', (await entraCom('nova-pass-123')) === 200 && (await entraCom(password)) === 401);
+  r = await repor({ codigo, nova: 'outra-pass-456' });
+  verifica('o mesmo código não serve duas vezes -> 400', r.status === 400, r);
+
+  emails = [];
+  await esqueci('rita@teste.ipvc.pt');
+  const segundo = codigoDe(emails[0]);
+  for (let i = 0; i < 5; i += 1) await repor({ codigo: segundo === '000000' ? '111111' : '000000', nova: 'outra-pass-456' });
+  r = await repor({ codigo: segundo, nova: 'outra-pass-456' });
+  verifica('depois de 5 códigos errados, nem o certo serve -> 400', r.status === 400, r);
+
+  await saltarMinuto();
+  emails = [];
+  await esqueci('rita@teste.ipvc.pt');
+  const terceiro = codigoDe(emails[0]);
+  verifica('passado um minuto, pode pedir outro código', Boolean(terceiro), emails);
+  await PasswordReset.updateOne({ utilizador: rita.id }, { expira: new Date(Date.now() - 1000) });
+  r = await repor({ codigo: terceiro, nova: 'outra-pass-456' });
+  verifica('código expirado -> 400', r.status === 400, r);
+
+  await PasswordReset.deleteMany({});
+  setEmailTransport(async () => { throw new Error('serviço em baixo'); });
+  r = await esqueci('rita@teste.ipvc.pt');
+  verifica('se o envio falhar -> 502, e pode tentar outra vez logo',
+    r.status === 502 && (await PasswordReset.countDocuments()) === 0, r);
+  setEmailTransport(null);
 
   console.log('');
   r = await pedido('DELETE', `/organizations/${orgA._id}/follow`, { token: ana.token });

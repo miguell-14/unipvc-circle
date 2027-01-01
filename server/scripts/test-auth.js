@@ -3,7 +3,7 @@
 //   npm run test:auth                                       (http://localhost:3000)
 //   npm run test:auth https://unipvc-circle.onrender.com
 //
-// Cada execução cria uma conta de estudante de teste (teste-<hora>@teste.test).
+// Cada execução cria uma conta de estudante de teste (teste-<hora>@teste.ipvc.pt).
 // Se o DEMO_PASSWORD estiver no .env, testa também a conta organizacao@demo.test
 // criada pelo seed.
 require('dotenv').config();
@@ -15,7 +15,7 @@ const pedido = criaPedido(url);
 
 async function main() {
   console.log(`A testar ${url}\n`);
-  const email = `teste-${Date.now()}@teste.test`;
+  const email = `teste-${Date.now()}@teste.ipvc.pt`;
   const password = crypto.randomBytes(12).toString('hex'); // nunca é mostrada
 
   let r = await pedido('GET', '/users/me');
