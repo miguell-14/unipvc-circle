@@ -8,7 +8,7 @@
 //
 // Sem BREVO_API_KEY, no computador de quem desenvolve, o email é escrito no
 // terminal em vez de enviado, para se poder testar sem conta. No Render
-// (a variável RENDER existe lá) isso seria mostrar códigos nos registos, por
+// (a variável RENDER existe lá) isso seria mostrar os links nos registos, por
 // isso dá erro.
 
 const BREVO = 'https://api.brevo.com/v3/smtp/email';

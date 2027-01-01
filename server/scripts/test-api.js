@@ -32,9 +32,15 @@ const { hashPassword } = require('../src/utils/password');
 const { setEmailTransport } = require('../src/services/email');
 const { criaPedido, verifica, resumo } = require('./helpers');
 
-const { User, Event, Follow, Attendance, Notification, Image, PasswordReset } = modelos;
+const { User, Event, Follow, Attendance, Notification, Image, EmailToken } = modelos;
 const pedido = criaPedido(url);
 const password = crypto.randomBytes(12).toString('hex');
+
+// Os emails não saem do processo: ficam nesta lista (ver main()).
+let emails = [];
+const guardaEmail = async (email) => { emails.push(email); };
+// O token do último link enviado para este endereço.
+const tokenPara = (para) => [...emails].reverse().find((e) => e.para === para)?.texto.match(/token=([\w-]+)/)?.[1];
 
 const espera = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const daquiA = (horas) => new Date(Date.now() + horas * 60 * 60 * 1000).toISOString();
@@ -59,10 +65,12 @@ async function preparar() {
   }
 }
 
-// Regista uma conta pela API e devolve { id, token }.
+// Regista uma conta pela API, abre o link de confirmação que chegou por email
+// e devolve { id, token }.
 async function registar(nome, papel) {
   const email = `${nome.toLowerCase()}@teste.ipvc.pt`;
-  const r = await pedido('POST', '/auth/register', { corpo: { nome, email, password, papel } });
+  await pedido('POST', '/auth/register', { corpo: { nome, email, password, papel } });
+  const r = await pedido('POST', '/auth/confirm', { corpo: { token: tokenPara(email) } });
   return { id: r.json.user._id, token: r.json.token };
 }
 
@@ -88,6 +96,7 @@ function ligar(token) {
 
 async function main() {
   await preparar();
+  setEmailTransport(guardaEmail);
   let r;
 
   // O admin não se pode registar pela API, por isso é criado na base.
@@ -752,66 +761,112 @@ async function main() {
   r = await registo('nova@estg.ipvc.pt');
   verifica('email de uma escola (@estg.ipvc.pt) -> 201', r.status === 201, r);
 
+  console.log('\nConfirmar o email');
+  emails = [];
+  const rita = { email: 'rita@teste.ipvc.pt' };
+  const entraCom = async (pass) => pedido('POST', '/auth/login', { corpo: { email: rita.email, password: pass } });
+  const confirmar = (token) => pedido('POST', '/auth/confirm', { corpo: { token } });
+  // Para pedir outro link sem esperar o minuto entre pedidos.
+  const saltarMinuto = () => EmailToken.updateMany({}, { updatedAt: new Date(Date.now() - 61000) }, { timestamps: false });
+
+  r = await pedido('POST', '/auth/register', { corpo: { nome: 'Rita', email: rita.email, password } });
+  verifica('registo -> 201 sem sessão, à espera da confirmação', r.status === 201 && !r.json.token && r.json.email === rita.email, r);
+  const link = emails[0]?.texto.match(/https?:\/\/\S+\/confirmar\?token=[\w-]+/)?.[0];
+  verifica('... e envia um email com o link /confirmar', emails.length === 1 && emails[0].para === rita.email && Boolean(link), emails);
+  const guardado = await EmailToken.findOne({ tipo: 'confirmar' });
+  verifica('a base guarda só um hash do token', guardado && !JSON.stringify(guardado).includes(tokenPara(rita.email)), guardado);
+  r = await entraCom(password);
+  verifica('login antes de confirmar -> 403 com codigo email_por_confirmar', r.status === 403 && r.json.codigo === 'email_por_confirmar', r);
+  r = await entraCom('errada-123');
+  verifica('... mas com a palavra-passe errada continua 401 (não revela a conta)', r.status === 401, r);
+
+  r = await pedido('POST', '/auth/register', { corpo: { nome: 'Rita 2', email: rita.email, password } });
+  verifica('registar outra vez o mesmo email por confirmar -> 201 (substitui a conta)',
+    r.status === 201 && (await User.countDocuments({ email: rita.email })) === 1, r);
+  const primeiro = emails[0].texto.match(/token=([\w-]+)/)[1];
+  r = await confirmar(primeiro);
+  verifica('... e o link da primeira conta deixa de servir -> 400', r.status === 400, r);
+
+  r = await pedido('POST', '/auth/confirm/resend', { corpo: { email: rita.email } });
+  verifica('reenviar logo a seguir -> 204, mas não envia outro', r.status === 204 && emails.length === 2, emails.length);
+  await saltarMinuto();
+  r = await pedido('POST', '/auth/confirm/resend', { corpo: { email: ' RITA@teste.ipvc.pt ' } });
+  verifica('passado um minuto, reenviar -> 204 e um email novo', r.status === 204 && emails.length === 3, emails.length);
+  r = await pedido('POST', '/auth/confirm/resend', { corpo: { email: 'ana@teste.ipvc.pt' } });
+  verifica('reenviar para uma conta já confirmada -> 204, sem enviar nada', r.status === 204 && emails.length === 3, emails.length);
+
+  r = await confirmar({ $ne: null });
+  verifica('injeção NoSQL no token -> 400', r.status === 400, r);
+  r = await confirmar('token-inventado');
+  verifica('token inventado -> 400', r.status === 400, r);
+  const tokenRita = tokenPara(rita.email);
+  r = await confirmar(tokenRita);
+  verifica('link certo -> 200 com sessão iniciada', r.status === 200 && Boolean(r.json.token) && r.json.user.email === rita.email, r);
+  rita.id = r.json.user._id;
+  r = await confirmar(tokenRita);
+  verifica('abrir o link outra vez -> 200 jaConfirmado, sem sessão', r.status === 200 && r.json.jaConfirmado === true && !r.json.token, r);
+  r = await entraCom(password);
+  verifica('depois de confirmar, o login -> 200', r.status === 200, r);
+  r = await pedido('POST', '/auth/register', { corpo: { nome: 'Rita 3', email: rita.email, password } });
+  verifica('registar um email já confirmado -> 409', r.status === 409, r);
+
   console.log('\nRecuperar a palavra-passe');
-  // Em vez de enviar, guarda os emails numa lista.
-  let emails = [];
-  setEmailTransport(async (email) => { emails.push(email); });
-  const rita = await registar('Rita', 'estudante');
+  emails = [];
   const esqueci = (email) => pedido('POST', '/auth/password/forgot', { corpo: { email } });
-  const repor = (corpo) => pedido('POST', '/auth/password/reset', { corpo: { email: 'rita@teste.ipvc.pt', ...corpo } });
-  const codigoDe = (email) => email?.texto.match(/\b(\d{6})\b/)?.[1];
-  // Para pedir outro código sem esperar o minuto entre pedidos.
-  const saltarMinuto = () => PasswordReset.updateOne({}, { updatedAt: new Date(Date.now() - 61000) }, { timestamps: false });
+  const repor = (corpo) => pedido('POST', '/auth/password/reset', { corpo });
 
   r = await esqueci('');
   verifica('sem email -> 400', r.status === 400, r);
   r = await esqueci('ninguem@teste.ipvc.pt');
   verifica('email sem conta -> 204, mas não envia nada', r.status === 204 && emails.length === 0, emails);
   r = await esqueci('  RITA@teste.ipvc.pt ');
-  const codigo = codigoDe(emails[0]);
-  verifica('com conta -> 204 e um email com o código de 6 dígitos',
-    r.status === 204 && emails.length === 1 && emails[0].para === 'rita@teste.ipvc.pt' && Boolean(codigo), emails);
-  const guardado = await PasswordReset.findOne({ utilizador: rita.id });
-  verifica('a base guarda só um hash do código', guardado && !JSON.stringify(guardado).includes(codigo), guardado);
-  r = await esqueci('rita@teste.ipvc.pt');
+  const tokenRepor = tokenPara(rita.email);
+  verifica('com conta -> 204 e um email com o link /repor',
+    r.status === 204 && emails.length === 1 && /\/repor\?token=/.test(emails[0].texto), emails);
+  r = await esqueci(rita.email);
   verifica('pedir outra vez logo a seguir -> 204, mas não envia outro', r.status === 204 && emails.length === 1, emails.length);
 
-  const errado = codigo === '000000' ? '111111' : '000000';
-  r = await repor({ codigo: errado, nova: 'nova-pass-123' });
-  verifica('código errado -> 400 no campo codigo', r.status === 400 && 'codigo' in r.json.detalhes, r);
-  r = await repor({ codigo, nova: 'curta' });
+  r = await confirmar(tokenRepor);
+  verifica('o link de repor não serve para confirmar -> 400', r.status === 400, r);
+  r = await repor({ token: 'token-inventado', nova: 'nova-pass-123' });
+  verifica('token inventado -> 400', r.status === 400, r);
+  r = await repor({ token: tokenRepor, nova: 'curta' });
   verifica('palavra-passe nova curta -> 400 no campo nova', r.status === 400 && 'nova' in r.json.detalhes, r);
-  r = await repor({ codigo: { $ne: null }, nova: 'nova-pass-123' });
-  verifica('injeção NoSQL no código -> 400', r.status === 400, r);
-  r = await repor({ codigo, nova: 'nova-pass-123' });
-  verifica('código certo -> 200 com sessão iniciada', r.status === 200 && Boolean(r.json.token) && r.json.user.email === 'rita@teste.ipvc.pt', r);
-  const entraCom = async (pass) => (await pedido('POST', '/auth/login', { corpo: { email: 'rita@teste.ipvc.pt', password: pass } })).status;
-  verifica('... a nova entra e a antiga não', (await entraCom('nova-pass-123')) === 200 && (await entraCom(password)) === 401);
-  r = await repor({ codigo, nova: 'outra-pass-456' });
-  verifica('o mesmo código não serve duas vezes -> 400', r.status === 400, r);
-
-  emails = [];
-  await esqueci('rita@teste.ipvc.pt');
-  const segundo = codigoDe(emails[0]);
-  for (let i = 0; i < 5; i += 1) await repor({ codigo: segundo === '000000' ? '111111' : '000000', nova: 'outra-pass-456' });
-  r = await repor({ codigo: segundo, nova: 'outra-pass-456' });
-  verifica('depois de 5 códigos errados, nem o certo serve -> 400', r.status === 400, r);
+  r = await repor({ token: { $ne: null }, nova: 'nova-pass-123' });
+  verifica('injeção NoSQL no token -> 400', r.status === 400, r);
+  r = await repor({ token: tokenRepor, nova: 'nova-pass-123' });
+  verifica('link certo -> 200 com sessão iniciada', r.status === 200 && Boolean(r.json.token) && r.json.user.email === rita.email, r);
+  verifica('... a nova entra e a antiga não', (await entraCom('nova-pass-123')).status === 200 && (await entraCom(password)).status === 401);
+  r = await repor({ token: tokenRepor, nova: 'outra-pass-456' });
+  verifica('o mesmo link não serve duas vezes -> 400', r.status === 400, r);
 
   await saltarMinuto();
   emails = [];
-  await esqueci('rita@teste.ipvc.pt');
-  const terceiro = codigoDe(emails[0]);
-  verifica('passado um minuto, pode pedir outro código', Boolean(terceiro), emails);
-  await PasswordReset.updateOne({ utilizador: rita.id }, { expira: new Date(Date.now() - 1000) });
-  r = await repor({ codigo: terceiro, nova: 'outra-pass-456' });
-  verifica('código expirado -> 400', r.status === 400, r);
+  await esqueci(rita.email);
+  const segundo = tokenPara(rita.email);
+  verifica('passado um minuto, pode pedir outro link', Boolean(segundo), emails);
+  await EmailToken.updateOne({ utilizador: rita.id, tipo: 'repor' }, { expira: new Date(Date.now() - 1000) });
+  r = await repor({ token: segundo, nova: 'outra-pass-456' });
+  verifica('link expirado -> 400', r.status === 400, r);
 
-  await PasswordReset.deleteMany({});
+  // Quem se registou e nunca confirmou também pode repor: o link prova que
+  // recebe os emails, por isso a conta fica confirmada.
+  emails = [];
+  await pedido('POST', '/auth/register', { corpo: { nome: 'Tiago', email: 'tiago@teste.ipvc.pt', password } });
+  await esqueci('tiago@teste.ipvc.pt');
+  r = await repor({ token: tokenPara('tiago@teste.ipvc.pt'), nova: 'nova-pass-123' });
+  verifica('repor a palavra-passe de uma conta por confirmar também a confirma',
+    r.status === 200 && (await pedido('POST', '/auth/login', { corpo: { email: 'tiago@teste.ipvc.pt', password: 'nova-pass-123' } })).status === 200, r);
+
+  await EmailToken.deleteMany({});
   setEmailTransport(async () => { throw new Error('serviço em baixo'); });
-  r = await esqueci('rita@teste.ipvc.pt');
+  r = await esqueci(rita.email);
   verifica('se o envio falhar -> 502, e pode tentar outra vez logo',
-    r.status === 502 && (await PasswordReset.countDocuments()) === 0, r);
-  setEmailTransport(null);
+    r.status === 502 && (await EmailToken.countDocuments()) === 0, r);
+  r = await pedido('POST', '/auth/register', { corpo: { nome: 'Vera', email: 'vera@teste.ipvc.pt', password } });
+  verifica('se o email do registo falhar -> 502 e a conta não fica criada',
+    r.status === 502 && (await User.countDocuments({ email: 'vera@teste.ipvc.pt' })) === 0, r);
+  setEmailTransport(guardaEmail);
 
   console.log('');
   r = await pedido('DELETE', `/organizations/${orgA._id}/follow`, { token: ana.token });
