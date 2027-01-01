@@ -21,6 +21,7 @@ export default function LoginPage() {
         <FormError erro={erro} />
         <Field rotulo="Email" name="email" type="email" autoComplete="username" required />
         <PasswordField rotulo="Palavra-passe" name="password" autoComplete="current-password" required />
+        <Link to="/recuperar" state={state} className="esqueci">Esqueceste-te da palavra-passe?</Link>
         <button type="submit" className="botao botao--principal" disabled={aEnviar}>
           {aEnviar ? 'A entrar…' : 'Entrar'}
         </button>

@@ -469,6 +469,10 @@ li + li > .notificacao { border-top: 1px solid var(--linha); }
 .entrada-nome { font-size: 1.625rem; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
 .entrada-cartao { position: relative; z-index: 1; display: grid; gap: 16px; margin: -50px var(--espaco) 0; padding: 20px; }
 .entrada-cartao > p { text-align: center; font-size: 0.9375rem; }
+/* Um botão com aspeto de ligação ("Enviar outro código"): faz uma ação e não
+   muda de página, por isso é <button>, mas lê-se como o resto do texto. */
+.esqueci { justify-self: end; margin-top: -6px; font-size: 0.875rem; }
+.ligacao { padding: 6px 2px; border: 0; background: none; font: inherit; color: var(--azul); text-decoration: underline; }
 
 /* ---------- Estados e avisos ---------- */
 .estado {
