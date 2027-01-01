@@ -1,10 +1,11 @@
 import { useParams } from 'react-router';
-import { TIPOS } from '../format.js';
+import { cancelledLast, TIPOS } from '../format.js';
 import { useLoad } from '../hooks.js';
 import Announcements from '../components/Announcements.jsx';
 import EventCard from '../components/EventCard.jsx';
 import FollowButton from '../components/FollowButton.jsx';
 import OrgAvatar from '../components/OrgAvatar.jsx';
+import PastEvents from '../components/PastEvents.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { Empty, ErrorMessage, Loading } from '../components/States.jsx';
 
@@ -37,12 +38,13 @@ export default function OrganizationPage() {
         </section>
 
         <h2>Próximos eventos</h2>
-        {eventos.dados?.eventos.map((evento) => <EventCard key={evento._id} evento={evento} />)}
+        {eventos.dados && cancelledLast(eventos.dados.eventos).map((evento) => <EventCard key={evento._id} evento={evento} />)}
         {eventos.dados?.eventos.length === 0 && (
           <Empty titulo="Sem eventos marcados">
             <p>Quando esta organização publicar um evento, aparece aqui.</p>
           </Empty>
         )}
+        {eventos.dados && <PastEvents organizacao={id} />}
         {eventos.dados && <Announcements filtro={`organizacao=${id}`} />}
       </div>
       {eventos.erro && <ErrorMessage erro={eventos.erro} onRetry={eventos.recarregar} />}

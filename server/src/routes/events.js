@@ -1,10 +1,11 @@
 const express = require('express');
-const { Event, Attendance } = require('../models');
+const { Event, Attendance, Comment, Announcement, Notification } = require('../models');
 const { requireAuth, optionalAuth, requireRole } = require('../middleware/auth');
 const { requireOrganization, requireValidated } = require('../middleware/organization');
 const { findEvent, findVisibleEvent, visibleOrganizations, assertOwner, formatEvent, listEvents } = require('../services/events');
 const { notifyNewEvent, notifyChangedEvent, notifyCancelledEvent } = require('../services/notifications');
-const { readOption, readDate, readId, readLimit, readPage } = require('../utils/query');
+const { emitToEvent } = require('../realtime');
+const { readOption, readDate, readId, readSearch, readLimit, readPage } = require('../utils/query');
 const asyncHandler = require('../utils/asyncHandler');
 const HttpError = require('../utils/httpError');
 const pick = require('../utils/pick');
@@ -35,22 +36,32 @@ function rejectPastEnd(evento) {
   }
 }
 
-// GET /api/v1/events?categoria=&organizacao=&estado=&desde=&ate=&pagina=&limite=
+// GET /api/v1/events?q=&categoria=&organizacao=&estado=&desde=&ate=&anteriores=&pagina=&limite=
 // A agenda. Um evento entra se decorrer em algum momento entre "desde" e "ate":
 // tem de acabar depois de "desde" e de começar antes de "ate". Sem "desde",
 // conta a partir de agora, ou seja, só os que ainda não terminaram.
+// "q" procura no título, sem contar maiúsculas nem acentos (ver readSearch).
+// Com "anteriores=true" é ao contrário: só os que já terminaram, do mais
+// recente para o mais antigo (a secção "Eventos anteriores").
 router.get(
   '/',
   optionalAuth,
   asyncHandler(async (req, res) => {
     const { query } = req;
-    const filtro = { fim: { $gt: readDate(query, 'desde') || new Date() } };
+    const anteriores = readOption(query, 'anteriores', ['true']);
+    const desde = readDate(query, 'desde');
+    const agora = new Date();
+    const filtro = anteriores
+      ? { fim: desde ? { $lte: agora, $gt: desde } : { $lte: agora } }
+      : { fim: { $gt: desde || agora } };
 
     const ate = readDate(query, 'ate');
     const categoria = readOption(query, 'categoria', CATEGORIAS);
     const estado = readOption(query, 'estado', ESTADOS);
     const organizacao = readId(query, 'organizacao');
+    const pesquisa = readSearch(query, 'q');
     if (ate) filtro.inicio = { $lt: ate };
+    if (pesquisa) filtro.titulo = pesquisa;
     if (categoria) filtro.categoria = categoria;
     if (estado) filtro.estado = estado;
     if (organizacao) filtro.organizacao = organizacao;
@@ -63,7 +74,7 @@ router.get(
     const lista = await listEvents(filtro, {
       // O _id desempata eventos que começam à mesma hora. Sem isso, a ordem
       // deles podia mudar entre páginas e um evento aparecia duas vezes.
-      ordem: { inicio: 1, _id: 1 },
+      ordem: anteriores ? { inicio: -1, _id: -1 } : { inicio: 1, _id: 1 },
       saltar: (readPage(query) - 1) * limite,
       limite,
       user: req.user,
@@ -122,6 +133,34 @@ router.patch(
   })
 );
 
+// DELETE /api/v1/events/:id
+// Para um evento criado por engano. Só se ainda não chegou a ninguém: sem
+// "Vou" nem "Tenho interesse", sem comentários e sem avisos. A partir daí, o
+// caminho é cancelar, para quem o marcou receber o motivo e o evento continuar
+// visível como cancelado. Vale também para um evento já cancelado.
+router.delete(
+  '/:id',
+  requireOrganization,
+  asyncHandler(async (req, res) => {
+    const evento = await findEvent(req.params.id);
+    assertOwner(evento, req.organizacao);
+
+    const filtro = { evento: evento._id };
+    const [marcado, comentado, comAvisos] = await Promise.all([
+      Attendance.exists(filtro), Comment.exists(filtro), Announcement.exists(filtro),
+    ]);
+    if (marcado || comentado || comAvisos) {
+      throw new HttpError(409, 'Já há pessoas ligadas a este evento (marcações, comentários ou avisos). Cancela-o em vez de o apagar.');
+    }
+
+    // As notificações de "evento novo" (ou de cancelamento) dos seguidores
+    // apontam para ele. Saem também, senão levavam a uma página que não existe.
+    await Notification.deleteMany({ referencia: evento._id });
+    await evento.deleteOne();
+    res.status(204).end();
+  })
+);
+
 // POST /api/v1/events/:id/cancel
 // Corpo: { motivoCancelamento }. Sem motivo, o modelo recusa e dá 400.
 router.post(
@@ -141,6 +180,16 @@ router.post(
   })
 );
 
+// Depois de marcar ou desmarcar: responde a quem tocou no botão com a sua
+// marcação e as contagens novas, e envia as contagens ao vivo a quem tem a
+// página do evento aberta (a mesma sala dos comentários). A marcação de cada
+// pessoa não vai no aviso, porque é diferente para cada um.
+async function answerAttendance(req, res, evento) {
+  const { minhaPresenca, contagens } = await formatEvent(evento, req.user);
+  emitToEvent(evento._id, 'attendance:update', { evento: String(evento._id), contagens });
+  res.json({ minhaPresenca, contagens });
+}
+
 // PUT /api/v1/events/:id/attendance
 // Corpo: { tipo }   'vou' ou 'interesse'
 router.put(
@@ -159,8 +208,7 @@ router.put(
     // upsert: se já houver registo muda-lhe o tipo, se não houver cria-o.
     await Attendance.updateOne(marca, { tipo }, { upsert: true });
 
-    const { minhaPresenca, contagens } = await formatEvent(evento, req.user);
-    res.json({ minhaPresenca, contagens });
+    await answerAttendance(req, res, evento);
   })
 );
 
@@ -197,8 +245,7 @@ router.delete(
     const evento = await findEvent(req.params.id);
     await Attendance.deleteOne({ utilizador: req.user.id, evento: evento._id });
 
-    const { minhaPresenca, contagens } = await formatEvent(evento, req.user);
-    res.json({ minhaPresenca, contagens });
+    await answerAttendance(req, res, evento);
   })
 );
 

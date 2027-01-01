@@ -14,9 +14,11 @@ const GRUPOS = [
   { tipo: 'interesse', titulo: 'Tens interesse em' },
 ];
 
-// Os eventos que o estudante marcou e que ainda não terminaram.
+// Os eventos que o estudante marcou: primeiro os que ainda não terminaram e,
+// no fim, os anteriores (os últimos 20 que já terminaram).
 function MyEvents() {
   const { dados: marcacoes, erro, recarregar } = useLoad('/users/me/attendances');
+  const anteriores = useLoad('/users/me/attendances?anteriores=true');
   if (erro) return <ErrorMessage erro={erro} onRetry={recarregar} />;
   if (!marcacoes) return <Loading />;
 
@@ -27,11 +29,12 @@ function MyEvents() {
           eventos={marcacoes.filter((m) => m.tipo === tipo).map((m) => m.evento)} />
       ))}
       {marcacoes.length === 0 && (
-        <Empty titulo="Ainda não marcaste eventos">
+        <Empty titulo="Sem eventos marcados">
           <p>Quando marcares "Vou" ou "Tenho interesse", o evento aparece aqui.</p>
           <Link to="/agenda" className="botao botao--principal">Ver a agenda</Link>
         </Empty>
       )}
+      <EventSection titulo="Eventos anteriores" eventos={(anteriores.dados || []).map((m) => m.evento)} />
     </div>
   );
 }

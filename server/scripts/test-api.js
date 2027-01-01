@@ -233,6 +233,24 @@ async function main() {
   verifica('páginas sem repetir nem saltar eventos',
     titulos(pagina1) === 'Começou ontem,Festa de Natal' && pagina1.json.temMais === true &&
     titulos(pagina2) === 'Torneio B' && pagina2.json.temMais === false, [titulos(pagina1), titulos(pagina2)]);
+  await Event.create({ ...evento({ titulo: 'Acabou antes', inicio: daquiA(-60), fim: daquiA(-58) }), organizacao: orgA._id });
+  r = await pedido('GET', '/events?anteriores=true');
+  verifica('anteriores: só os que já terminaram, do mais recente para o mais antigo',
+    titulos(r) === 'Acabou,Acabou antes', titulos(r));
+  r = await pedido('GET', `/events?anteriores=true&organizacao=${orgB._id}`);
+  verifica('... e juntam-se ao filtro da organização', r.status === 200 && titulos(r) === '', titulos(r));
+  r = await pedido('GET', '/events?anteriores=sim');
+  verifica('anteriores com outro valor -> 400', r.status === 400, r);
+  r = await pedido('GET', `/events?q=${encodeURIComponent('  COMECOU ')}`);
+  verifica('pesquisar no título sem contar maiúsculas, acentos nem espaços', titulos(r) === 'Começou ontem', titulos(r));
+  r = await pedido('GET', '/events?q=natal&categoria=desporto');
+  verifica('... e junta-se aos outros filtros', r.status === 200 && titulos(r) === '', titulos(r));
+  r = await pedido('GET', `/events?q=${encodeURIComponent('.*')}`);
+  verifica('caracteres especiais procuram-se à letra (não apanham tudo)', r.status === 200 && titulos(r) === '', titulos(r));
+  r = await pedido('GET', '/events?q[$ne]=x');
+  verifica('injeção NoSQL na pesquisa -> 400', r.status === 400, r);
+  r = await pedido('GET', `/events?q=${'a'.repeat(61)}`);
+  verifica('pesquisa com mais de 60 caracteres -> 400', r.status === 400, r);
   r = await pedido('GET', '/events?limite=abc&pagina=99999999999999999999');
   verifica('números absurdos na query não dão erro no servidor', r.status === 200 && titulos(r) === '', r);
 
@@ -289,6 +307,14 @@ async function main() {
   const acabado = await Event.findOne({ titulo: 'Acabou' });
   r = await marcar(ana, acabado, 'vou');
   verifica('marcar um evento que já terminou -> 409', r.status === 409, r);
+  // Pela API não dá para marcar um evento que já acabou: cria-se na base.
+  const marcaAntiga = await Attendance.create({ utilizador: ana.id, evento: acabado._id, tipo: 'vou' });
+  r = await pedido('GET', '/users/me/attendances?anteriores=true', { token: ana.token });
+  verifica('os eventos marcados que já terminaram, à parte',
+    r.status === 200 && r.json.map((x) => `${x.evento.titulo}:${x.tipo}`).join() === 'Acabou:vou', r);
+  r = await pedido('GET', '/users/me/attendances', { token: ana.token });
+  verifica('... e não aparecem na agenda normal', !r.json.some((x) => x.evento.titulo === 'Acabou'), r);
+  await marcaAntiga.deleteOne();
 
   console.log('\nTempo real');
   r = await ligar(undefined);
@@ -521,6 +547,20 @@ async function main() {
   await comentar(rui, festa, 'Ainda há lugares?');
   await espera(300);
   verifica('quem sai da página deixa de receber os comentários', sAna.recebidos.length === 0, sAna.recebidos);
+
+  // A Ana continua com o torneio aberto e o Rui marca e desmarca "Tenho interesse".
+  limpar();
+  r = await marcar(rui, torneio, 'interesse');
+  await espera(300);
+  verifica('marcar "Tenho interesse" chega ao vivo a quem tem o evento aberto, com as contagens novas',
+    JSON.stringify(recebeu(sAna, 'attendance:update')[0]?.dados) ===
+      JSON.stringify({ evento: torneio._id, contagens: r.json.contagens }), sAna.recebidos);
+  limpar();
+  r = await pedido('DELETE', `/events/${torneio._id}/attendance`, { token: rui.token });
+  await espera(300);
+  verifica('... e desmarcar também',
+    JSON.stringify(recebeu(sAna, 'attendance:update')[0]?.dados) ===
+      JSON.stringify({ evento: torneio._id, contagens: r.json.contagens }), sAna.recebidos);
   for (const estranho of [null, 5, ['x'], { toString: 1 }]) {
     sRui.socket.emit('event:join', estranho);
     sRui.socket.emit('event:leave', estranho);
@@ -667,6 +707,40 @@ async function main() {
   verifica('... e desmarca: sai da lista', r.json.interesse.length === 0, r);
   r = await pedido('GET', `/events/${new mongoose.Types.ObjectId()}/attendees`, { token: ana.token });
   verifica('evento que não existe -> 404', r.status === 404, r);
+
+  console.log('\nApagar um evento criado por engano');
+  // A Ana ainda segue a organização A, por isso recebe a notificação de evento novo.
+  const engano = (await publicar(contaA, { titulo: 'Criado por engano' })).json;
+  const apagarEvento = (conta, ev) => pedido('DELETE', `/events/${ev._id}`, { token: conta?.token });
+  const refs = async (quem) => (await notificacoes(quem, '?limite=50')).notificacoes.map((n) => String(n.referencia?._id ?? n.referencia));
+  verifica('a Ana foi avisada do evento novo', (await refs(ana)).includes(engano._id));
+  r = await apagarEvento(null, engano);
+  verifica('apagar sem token -> 401', r.status === 401, r);
+  r = await apagarEvento(ana, engano);
+  verifica('apagar como estudante -> 403', r.status === 403, r);
+  r = await apagarEvento(contaB, engano);
+  verifica('apagar o evento de outra organização -> 403', r.status === 403, r);
+  r = await apagarEvento(contaA, comFoto);
+  verifica('com alguém que vai -> 409 (tem de cancelar)', r.status === 409, r);
+  const comentado = (await publicar(contaA, { titulo: 'Com um comentário' })).json;
+  await comentar(rui, comentado, 'Onde é?');
+  r = await apagarEvento(contaA, comentado);
+  verifica('com um comentário -> 409', r.status === 409, r);
+  const comAviso = (await publicar(contaA, { titulo: 'Com um aviso' })).json;
+  await pedido('POST', '/announcements', { token: contaA.token, corpo: { texto: 'Tragam água.', evento: comAviso._id } });
+  r = await apagarEvento(contaA, comAviso);
+  verifica('com um aviso -> 409', r.status === 409, r);
+  r = await apagarEvento(contaA, engano);
+  verifica('sem ninguém ligado -> 204', r.status === 204, r);
+  r = await pedido('GET', `/events/${engano._id}`);
+  verifica('... deixa de existir (404)', r.status === 404, r);
+  verifica('... e sai das notificações da Ana', !(await refs(ana)).includes(engano._id));
+  r = await apagarEvento(contaA, engano);
+  verifica('apagar outra vez -> 404', r.status === 404, r);
+  const cancelado = (await publicar(contaA, { titulo: 'Cancelado sem ninguém' })).json;
+  await pedido('POST', `/events/${cancelado._id}/cancel`, { token: contaA.token, corpo: { motivoCancelamento: 'Engano.' } });
+  r = await apagarEvento(contaA, cancelado);
+  verifica('um cancelado sem ninguém também se apaga -> 204', r.status === 204, r);
 
   console.log('');
   r = await pedido('DELETE', `/organizations/${orgA._id}/follow`, { token: ana.token });

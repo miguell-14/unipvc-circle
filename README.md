@@ -121,7 +121,7 @@ Todos os caminhos começam por `/api/v1` e trocam JSON, exceto o envio e a leitu
 | PATCH | `/users/me` | com sessão | muda o nome e a fotografia de perfil |
 | PATCH | `/users/me/password` | com sessão | muda a palavra-passe (pede a atual) |
 | GET | `/users/me/follows` | estudante | organizações que segue |
-| GET | `/users/me/attendances` | estudante | eventos que marcou e ainda não terminaram |
+| GET | `/users/me/attendances` | estudante | eventos que marcou e ainda não terminaram; com `anteriores=true`, os últimos 20 que já terminaram |
 | GET | `/organizations` | todos | organizações validadas (filtro `tipo`); o admin também filtra por `estado` |
 | GET | `/organizations/mine` | organização | a própria organização |
 | GET | `/organizations/:id` | todos | uma organização, com o número de seguidores |
@@ -130,11 +130,12 @@ Todos os caminhos começam por `/api/v1` e trocam JSON, exceto o envio e a leitu
 | PATCH | `/organizations/:id/validation` | admin | valida ou rejeita |
 | PUT, DELETE | `/organizations/:id/follow` | estudante | segue ou deixa de seguir |
 | GET | `/feed` | estudante | eventos das organizações que segue, do mais recente para o mais antigo |
-| GET | `/events` | todos | agenda, só de organizações validadas (filtros `categoria`, `organizacao`, `estado`, `desde`, `ate`, `pagina`, `limite`) |
+| GET | `/events` | todos | agenda, só de organizações validadas (filtros `q`, que procura no título sem contar acentos, `anteriores=true`, só os que já terminaram, do mais recente para o mais antigo, `categoria`, `organizacao`, `estado`, `desde`, `ate`, `pagina`, `limite`) |
 | GET | `/events/:id` | todos | um evento, com as contagens |
 | POST | `/events` | organização validada | publica um evento e avisa os seguidores |
 | PATCH | `/events/:id` | organização dona | muda os dados; se mudar a hora ou o local, avisa quem o marcou |
 | POST | `/events/:id/cancel` | organização dona | cancela, com o motivo, e avisa |
+| DELETE | `/events/:id` | organização dona | apaga o evento, só se ninguém o marcou, comentou ou recebeu avisos dele (senão 409: tem de cancelar) |
 | PUT, DELETE | `/events/:id/attendance` | estudante | marca ou desmarca "Vou" ou "Tenho interesse" |
 | GET | `/events/:id/attendees` | com sessão | quem marcou "Vou" e quem marcou "Tenho interesse" (só o nome e a fotografia) |
 | GET | `/events/:id/comments` | todos | comentários, 20 de cada vez (`antes` pede os anteriores) |
@@ -161,6 +162,7 @@ A ligação Socket.IO usa o mesmo token e é recusada sem ele. Cada utilizador e
 | `event:new` | os seguidores da organização | é publicado um evento |
 | `notification:new` | o destinatário | um evento é publicado, alterado ou cancelado, uma organização envia um aviso ou há resposta à validação |
 | `comment:new`, `comment:deleted` | quem tem a página do evento aberta | alguém comenta ou apaga um comentário |
+| `attendance:update` | quem tem a página do evento aberta | alguém marca ou desmarca "Vou" ou "Tenho interesse" (leva as contagens novas) |
 
 ## Modelo de dados
 

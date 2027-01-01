@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useForm } from '../hooks.js';
 import { useSession } from '../session.jsx';
 import AuthLayout from '../components/AuthLayout.jsx';
-import Field, { Choice, FormError } from '../components/Field.jsx';
+import Field, { Choice, FormError, PasswordField } from '../components/Field.jsx';
 
 const PAPEIS = { estudante: 'Sou estudante', organizacao: 'Sou uma organização' };
 
@@ -27,7 +27,7 @@ export default function RegisterPage() {
         <Field rotulo="O teu nome" name="nome" autoComplete="name" erro={erro?.detalhes?.nome}
           dica={papel === 'organizacao' ? 'O nome da organização escreves no passo seguinte.' : undefined} />
         <Field rotulo="Email" name="email" type="email" autoComplete="username" erro={erro?.detalhes?.email} />
-        <Field rotulo="Palavra-passe" name="password" type="password" autoComplete="new-password"
+        <PasswordField rotulo="Palavra-passe" name="password" autoComplete="new-password"
           dica="Pelo menos 8 caracteres." erro={erro?.detalhes?.password} />
         <button type="submit" className="botao botao--principal" disabled={aEnviar}>
           {aEnviar ? 'A criar…' : 'Criar conta'}

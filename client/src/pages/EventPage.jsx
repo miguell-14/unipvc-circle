@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { CalendarDays, MapPin, Megaphone, Pencil } from 'lucide-react';
 import { eventState, formatDay, formatHours, TIPOS } from '../format.js';
 import { useLoad, useNow } from '../hooks.js';
@@ -11,6 +11,7 @@ import Attendees from '../components/Attendees.jsx';
 import AttendanceButtons from '../components/AttendanceButtons.jsx';
 import CancelEventDialog from '../components/CancelEventDialog.jsx';
 import Comments from '../components/Comments.jsx';
+import DeleteEventDialog from '../components/DeleteEventDialog.jsx';
 import { EventImage, EventTags } from '../components/EventCard.jsx';
 import OrgAvatar from '../components/OrgAvatar.jsx';
 import PageHeader, { BackButton } from '../components/PageHeader.jsx';
@@ -29,12 +30,18 @@ export default function EventPage() {
   const comentarios = useLoad(`/events/${id}/comments`);
   const agora = useNow();
   const mostrar = useToast();
+  const navigate = useNavigate();
   const dialogo = useRef(null);
+  const dialogoApagar = useRef(null);
   const seccaoComentarios = useRef(null);
 
   // Se este evento mudar ou for cancelado enquanto está aberto, atualiza-o.
   useSocketEvent('notification:new', ({ referencia }) => {
     if (referencia === id) recarregar();
+  });
+  // Alguém marcou ou desmarcou "Vou" ou "Tenho interesse": só mudam os números.
+  useSocketEvent('attendance:update', ({ evento: outro, contagens }) => {
+    if (outro === id) setDados((atual) => atual && { ...atual, contagens });
   });
 
   if (!evento) {
@@ -49,6 +56,10 @@ export default function EventPage() {
   const estado = eventState(evento, agora);
   const aberto = estado === 'futuro' || estado === 'decorrer';
   const meu = evento.organizacao.dono === user?._id;
+  // Apagar só aparece enquanto o evento não chegou a ninguém (ver DELETE
+  // /events/:id). Os avisos não se sabem aqui: se houver, a API diz que não.
+  const ninguem = evento.contagens.vou + evento.contagens.interesse === 0 &&
+    comentarios.dados?.comentarios.length === 0;
 
   return (
     <article className="detalhe">
@@ -97,6 +108,13 @@ export default function EventPage() {
             </button>
           )}
         </p>
+        {/* Fica aqui e não na barra de baixo: é raro e, com mais um botão, a
+            barra ocupava três linhas do ecrã do telemóvel. */}
+        {meu && ninguem && (
+          <p className="apagar">
+            <button type="button" onClick={() => dialogoApagar.current.showModal()}>Apagar o evento</button>
+          </p>
+        )}
       </div>
 
       {aberto && (!user || user.papel === 'estudante') && (
@@ -111,6 +129,12 @@ export default function EventPage() {
           {aberto && <Link to={`/gerir/evento/${id}`} className="botao"><Pencil aria-hidden="true" />Editar</Link>}
           {aberto && <button type="button" className="botao botao--perigo" onClick={() => dialogo.current.showModal()}>Cancelar evento</button>}
         </div>
+      )}
+      {meu && ninguem && (
+        <DeleteEventDialog ref={dialogoApagar} evento={evento} onDelete={() => {
+          mostrar('Evento apagado.');
+          navigate('/gerir', { replace: true });
+        }} />
       )}
       {aberto && meu && (
         <>

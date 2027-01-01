@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { useForm, useGoBack } from '../hooks.js';
 import { useSession } from '../session.jsx';
 import { useToast } from '../toast.jsx';
-import Field, { FormError } from '../components/Field.jsx';
+import Field, { FormError, PasswordField } from '../components/Field.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import PhotoField from '../components/PhotoField.jsx';
 
@@ -46,9 +46,9 @@ function PasswordForm() {
       <h2>Mudar a palavra-passe</h2>
       {/* autoComplete: o gestor de palavras-passe do telemóvel percebe qual é
           a atual e oferece-se para guardar a nova. */}
-      <Field rotulo="Palavra-passe atual" name="atual" type="password" autoComplete="current-password"
+      <PasswordField rotulo="Palavra-passe atual" name="atual" autoComplete="current-password"
         erro={erro?.detalhes?.atual} />
-      <Field rotulo="Palavra-passe nova" name="nova" type="password" autoComplete="new-password"
+      <PasswordField rotulo="Palavra-passe nova" name="nova" autoComplete="new-password"
         dica="Pelo menos 8 caracteres." erro={erro?.detalhes?.nova} />
       <FormError erro={erro} />
       <button type="submit" className="botao" disabled={aEnviar}>Mudar a palavra-passe</button>
