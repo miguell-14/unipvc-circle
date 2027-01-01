@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
+import { cancelledLast } from '../format.js';
 import { useLoad } from '../hooks.js';
 import { useSocketEvent } from '../realtime.jsx';
 import { useSession } from '../session.jsx';
@@ -46,7 +47,7 @@ export default function FeedPage() {
   else {
     conteudo = (
       <div className="pagina">
-        {dados.eventos.map((evento) => (
+        {cancelledLast(dados.eventos).map((evento) => (
           <EventCard key={evento._id} evento={evento} novo={novos.includes(evento._id)} />
         ))}
         {dados.temMais && (

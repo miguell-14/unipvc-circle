@@ -42,6 +42,14 @@ export const formatMonth = (data) => mes.format(new Date(data)).replace('.', '')
 // passa da meia-noite não conta.
 export const isMultiDay = ({ inicio, fim }) => new Date(fim) - new Date(inicio) > DIA;
 
+// A mesma lista com os eventos cancelados no fim. Os outros ficam pela ordem em
+// que vieram da API. Só muda o que se mostra: o "Carregar mais" continua a usar
+// a ordem original para saber de onde continuar.
+export const cancelledLast = (eventos) => [
+  ...eventos.filter((e) => e.estado !== 'cancelado'),
+  ...eventos.filter((e) => e.estado === 'cancelado'),
+];
+
 // "21:00 – 00:30". Se durar vários dias, mostra também o dia em que acaba.
 export function formatHours(evento) {
   const inicio = hora.format(new Date(evento.inicio));
