@@ -317,6 +317,18 @@ form { display: grid; gap: var(--espaco); }
   background: var(--superficie);
 }
 .campo textarea { resize: vertical; }
+/* Campo com um botão lá dentro, à direita (o olho da palavra-passe). O texto
+   não passa por baixo do botão graças ao padding-right. */
+.campo-acao { position: relative; }
+.campo-acao input { padding-right: 50px; }
+.campo-acao .mostrar {
+  position: absolute; top: 1px; right: 1px; bottom: 1px; width: 46px;
+  display: grid; place-items: center;
+  border: 0; border-radius: var(--raio-s); background: none; color: var(--texto-suave);
+}
+.campo-acao .mostrar svg { width: 20px; height: 20px; }
+/* O Edge põe o seu próprio olho nos campos de palavra-passe: ficavam dois. */
+.campo-acao input::-ms-reveal { display: none; }
 /* No iPhone, sem isto o campo da data fica mais largo do que os outros. */
 .campo input[type='datetime-local'] { min-width: 0; -webkit-appearance: none; appearance: none; }
 /* Campo da imagem (PhotoField): pré-visualização, botões e texto de ajuda. */
