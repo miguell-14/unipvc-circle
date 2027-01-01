@@ -36,6 +36,10 @@ export default function EventPage() {
   useSocketEvent('notification:new', ({ referencia }) => {
     if (referencia === id) recarregar();
   });
+  // Alguém marcou ou desmarcou "Vou" ou "Tenho interesse": só mudam os números.
+  useSocketEvent('attendance:update', ({ evento: outro, contagens }) => {
+    if (outro === id) setDados((atual) => atual && { ...atual, contagens });
+  });
 
   if (!evento) {
     return (
