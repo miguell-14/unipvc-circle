@@ -682,6 +682,40 @@ async function main() {
   r = await pedido('GET', `/events/${new mongoose.Types.ObjectId()}/attendees`, { token: ana.token });
   verifica('evento que não existe -> 404', r.status === 404, r);
 
+  console.log('\nApagar um evento criado por engano');
+  // A Ana ainda segue a organização A, por isso recebe a notificação de evento novo.
+  const engano = (await publicar(contaA, { titulo: 'Criado por engano' })).json;
+  const apagarEvento = (conta, ev) => pedido('DELETE', `/events/${ev._id}`, { token: conta?.token });
+  const refs = async (quem) => (await notificacoes(quem, '?limite=50')).notificacoes.map((n) => String(n.referencia?._id ?? n.referencia));
+  verifica('a Ana foi avisada do evento novo', (await refs(ana)).includes(engano._id));
+  r = await apagarEvento(null, engano);
+  verifica('apagar sem token -> 401', r.status === 401, r);
+  r = await apagarEvento(ana, engano);
+  verifica('apagar como estudante -> 403', r.status === 403, r);
+  r = await apagarEvento(contaB, engano);
+  verifica('apagar o evento de outra organização -> 403', r.status === 403, r);
+  r = await apagarEvento(contaA, comFoto);
+  verifica('com alguém que vai -> 409 (tem de cancelar)', r.status === 409, r);
+  const comentado = (await publicar(contaA, { titulo: 'Com um comentário' })).json;
+  await comentar(rui, comentado, 'Onde é?');
+  r = await apagarEvento(contaA, comentado);
+  verifica('com um comentário -> 409', r.status === 409, r);
+  const comAviso = (await publicar(contaA, { titulo: 'Com um aviso' })).json;
+  await pedido('POST', '/announcements', { token: contaA.token, corpo: { texto: 'Tragam água.', evento: comAviso._id } });
+  r = await apagarEvento(contaA, comAviso);
+  verifica('com um aviso -> 409', r.status === 409, r);
+  r = await apagarEvento(contaA, engano);
+  verifica('sem ninguém ligado -> 204', r.status === 204, r);
+  r = await pedido('GET', `/events/${engano._id}`);
+  verifica('... deixa de existir (404)', r.status === 404, r);
+  verifica('... e sai das notificações da Ana', !(await refs(ana)).includes(engano._id));
+  r = await apagarEvento(contaA, engano);
+  verifica('apagar outra vez -> 404', r.status === 404, r);
+  const cancelado = (await publicar(contaA, { titulo: 'Cancelado sem ninguém' })).json;
+  await pedido('POST', `/events/${cancelado._id}/cancel`, { token: contaA.token, corpo: { motivoCancelamento: 'Engano.' } });
+  r = await apagarEvento(contaA, cancelado);
+  verifica('um cancelado sem ninguém também se apaga -> 204', r.status === 204, r);
+
   console.log('');
   r = await pedido('DELETE', `/organizations/${orgA._id}/follow`, { token: ana.token });
   verifica('deixar de seguir', r.json.aSeguir === false && r.json.seguidores === 0, r);

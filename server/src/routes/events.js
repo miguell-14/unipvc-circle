@@ -1,5 +1,5 @@
 const express = require('express');
-const { Event, Attendance } = require('../models');
+const { Event, Attendance, Comment, Announcement, Notification } = require('../models');
 const { requireAuth, optionalAuth, requireRole } = require('../middleware/auth');
 const { requireOrganization, requireValidated } = require('../middleware/organization');
 const { findEvent, findVisibleEvent, visibleOrganizations, assertOwner, formatEvent, listEvents } = require('../services/events');
@@ -120,6 +120,34 @@ router.patch(
     const formatado = await formatEvent(evento, req.user);
     if (mudouPlanos) await notifyChangedEvent(formatado);
     res.json(formatado);
+  })
+);
+
+// DELETE /api/v1/events/:id
+// Para um evento criado por engano. Só se ainda não chegou a ninguém: sem
+// "Vou" nem "Tenho interesse", sem comentários e sem avisos. A partir daí, o
+// caminho é cancelar, para quem o marcou receber o motivo e o evento continuar
+// visível como cancelado. Vale também para um evento já cancelado.
+router.delete(
+  '/:id',
+  requireOrganization,
+  asyncHandler(async (req, res) => {
+    const evento = await findEvent(req.params.id);
+    assertOwner(evento, req.organizacao);
+
+    const filtro = { evento: evento._id };
+    const [marcado, comentado, comAvisos] = await Promise.all([
+      Attendance.exists(filtro), Comment.exists(filtro), Announcement.exists(filtro),
+    ]);
+    if (marcado || comentado || comAvisos) {
+      throw new HttpError(409, 'Já há pessoas ligadas a este evento (marcações, comentários ou avisos). Cancela-o em vez de o apagar.');
+    }
+
+    // As notificações de "evento novo" (ou de cancelamento) dos seguidores
+    // apontam para ele. Saem também, senão levavam a uma página que não existe.
+    await Notification.deleteMany({ referencia: evento._id });
+    await evento.deleteOne();
+    res.status(204).end();
   })
 );
 
