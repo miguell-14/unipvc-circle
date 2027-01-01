@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { useForm } from '../hooks.js';
 import { useSession } from '../session.jsx';
 import AuthLayout from '../components/AuthLayout.jsx';
-import Field, { FormError } from '../components/Field.jsx';
+import Field, { FormError, PasswordField } from '../components/Field.jsx';
 
 export default function LoginPage() {
   const { user, iniciar } = useSession();
@@ -20,7 +20,7 @@ export default function LoginPage() {
       <form onSubmit={enviar}>
         <FormError erro={erro} />
         <Field rotulo="Email" name="email" type="email" autoComplete="username" required />
-        <Field rotulo="Palavra-passe" name="password" type="password" autoComplete="current-password" required />
+        <PasswordField rotulo="Palavra-passe" name="password" autoComplete="current-password" required />
         <button type="submit" className="botao botao--principal" disabled={aEnviar}>
           {aEnviar ? 'A entrar…' : 'Entrar'}
         </button>
