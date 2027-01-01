@@ -31,6 +31,26 @@ function readId(query, nome) {
   return query[nome];
 }
 
+// Texto de pesquisa (?q=python), transformado numa expressão regular que
+// ignora maiúsculas e acentos: "comecou" encontra "Começou". Como no Explorar,
+// tiramos primeiro os acentos ao que a pessoa escreveu; depois cada vogal (e o
+// c) passa a aceitar as suas versões com acento, por exemplo "o" -> [oóòôõ].
+// Os caracteres especiais das expressões regulares (. * + ? ( ) ...) são
+// escapados: "c++" procura mesmo "c++" e ninguém consegue montar uma
+// expressão pesada que deixe o servidor lento.
+const VARIANTES = { a: 'aáàâãÁÀÂÃ', e: 'eéèêÉÈÊ', i: 'iíìÍÌ', o: 'oóòôõÓÒÔÕ', u: 'uúùüÚÙÜ', c: 'cçÇ' };
+function readSearch(query, nome) {
+  const valor = query[nome];
+  if (valor === undefined || valor === '') return undefined;
+  if (typeof valor !== 'string') throw new HttpError(400, `Valor inválido em "${nome}".`);
+  const texto = valor.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (!texto) return undefined;
+  if (texto.length > 60) throw new HttpError(400, `A pesquisa em "${nome}" tem no máximo 60 caracteres.`);
+  const escapado = texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const padrao = [...escapado].map((letra) => (VARIANTES[letra] ? `[${VARIANTES[letra]}]` : letra)).join('');
+  return new RegExp(padrao, 'i');
+}
+
 // Número inteiro entre 1 e o máximo. Se vier outra coisa, usa o valor por omissão.
 function readNumber(query, nome, { porOmissao, maximo }) {
   const numero = Number.parseInt(query[nome], 10);
@@ -41,4 +61,4 @@ function readNumber(query, nome, { porOmissao, maximo }) {
 const readLimit = (query) => readNumber(query, 'limite', { porOmissao: 20, maximo: 50 });
 const readPage = (query) => readNumber(query, 'pagina', { porOmissao: 1, maximo: 1000 });
 
-module.exports = { readOption, readDate, readId, readLimit, readPage };
+module.exports = { readOption, readDate, readId, readSearch, readLimit, readPage };

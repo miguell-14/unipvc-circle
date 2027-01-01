@@ -5,7 +5,7 @@ const { requireOrganization, requireValidated } = require('../middleware/organiz
 const { findEvent, findVisibleEvent, visibleOrganizations, assertOwner, formatEvent, listEvents } = require('../services/events');
 const { notifyNewEvent, notifyChangedEvent, notifyCancelledEvent } = require('../services/notifications');
 const { emitToEvent } = require('../realtime');
-const { readOption, readDate, readId, readLimit, readPage } = require('../utils/query');
+const { readOption, readDate, readId, readSearch, readLimit, readPage } = require('../utils/query');
 const asyncHandler = require('../utils/asyncHandler');
 const HttpError = require('../utils/httpError');
 const pick = require('../utils/pick');
@@ -36,10 +36,11 @@ function rejectPastEnd(evento) {
   }
 }
 
-// GET /api/v1/events?categoria=&organizacao=&estado=&desde=&ate=&pagina=&limite=
+// GET /api/v1/events?q=&categoria=&organizacao=&estado=&desde=&ate=&pagina=&limite=
 // A agenda. Um evento entra se decorrer em algum momento entre "desde" e "ate":
 // tem de acabar depois de "desde" e de começar antes de "ate". Sem "desde",
 // conta a partir de agora, ou seja, só os que ainda não terminaram.
+// "q" procura no título, sem contar maiúsculas nem acentos (ver readSearch).
 router.get(
   '/',
   optionalAuth,
@@ -51,7 +52,9 @@ router.get(
     const categoria = readOption(query, 'categoria', CATEGORIAS);
     const estado = readOption(query, 'estado', ESTADOS);
     const organizacao = readId(query, 'organizacao');
+    const pesquisa = readSearch(query, 'q');
     if (ate) filtro.inicio = { $lt: ate };
+    if (pesquisa) filtro.titulo = pesquisa;
     if (categoria) filtro.categoria = categoria;
     if (estado) filtro.estado = estado;
     if (organizacao) filtro.organizacao = organizacao;

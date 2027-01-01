@@ -233,6 +233,16 @@ async function main() {
   verifica('páginas sem repetir nem saltar eventos',
     titulos(pagina1) === 'Começou ontem,Festa de Natal' && pagina1.json.temMais === true &&
     titulos(pagina2) === 'Torneio B' && pagina2.json.temMais === false, [titulos(pagina1), titulos(pagina2)]);
+  r = await pedido('GET', `/events?q=${encodeURIComponent('  COMECOU ')}`);
+  verifica('pesquisar no título sem contar maiúsculas, acentos nem espaços', titulos(r) === 'Começou ontem', titulos(r));
+  r = await pedido('GET', '/events?q=natal&categoria=desporto');
+  verifica('... e junta-se aos outros filtros', r.status === 200 && titulos(r) === '', titulos(r));
+  r = await pedido('GET', `/events?q=${encodeURIComponent('.*')}`);
+  verifica('caracteres especiais procuram-se à letra (não apanham tudo)', r.status === 200 && titulos(r) === '', titulos(r));
+  r = await pedido('GET', '/events?q[$ne]=x');
+  verifica('injeção NoSQL na pesquisa -> 400', r.status === 400, r);
+  r = await pedido('GET', `/events?q=${'a'.repeat(61)}`);
+  verifica('pesquisa com mais de 60 caracteres -> 400', r.status === 400, r);
   r = await pedido('GET', '/events?limite=abc&pagina=99999999999999999999');
   verifica('números absurdos na query não dão erro no servidor', r.status === 200 && titulos(r) === '', r);
 
