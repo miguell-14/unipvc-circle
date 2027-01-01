@@ -5,6 +5,7 @@ import Announcements from '../components/Announcements.jsx';
 import EventCard from '../components/EventCard.jsx';
 import FollowButton from '../components/FollowButton.jsx';
 import OrgAvatar from '../components/OrgAvatar.jsx';
+import PastEvents from '../components/PastEvents.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import { Empty, ErrorMessage, Loading } from '../components/States.jsx';
 
@@ -43,6 +44,7 @@ export default function OrganizationPage() {
             <p>Quando esta organização publicar um evento, aparece aqui.</p>
           </Empty>
         )}
+        {eventos.dados && <PastEvents organizacao={id} />}
         {eventos.dados && <Announcements filtro={`organizacao=${id}`} />}
       </div>
       {eventos.erro && <ErrorMessage erro={eventos.erro} onRetry={eventos.recarregar} />}

@@ -4,6 +4,7 @@ import { useLoad } from '../hooks.js';
 import { useSocketEvent } from '../realtime.jsx';
 import Announcements from '../components/Announcements.jsx';
 import EventSection from '../components/EventSection.jsx';
+import PastEvents from '../components/PastEvents.jsx';
 import OrgAvatar from '../components/OrgAvatar.jsx';
 import OrganizationForm from '../components/OrganizationForm.jsx';
 import PageHeader from '../components/PageHeader.jsx';
@@ -73,9 +74,10 @@ export default function ManagePage() {
         {lista && <EventSection titulo="Os teus eventos" eventos={lista} />}
         {lista?.length === 0 && (
           <Empty titulo="Sem eventos marcados">
-            <p>Os eventos que publicares aparecem aqui até terminarem.</p>
+            <p>Os eventos que publicares aparecem aqui. Depois de terminarem, passam para "Eventos anteriores".</p>
           </Empty>
         )}
+        {lista && <PastEvents organizacao={org._id} />}
         {lista && <Announcements filtro={`organizacao=${org._id}`} />}
       </div>
       {eventos.erro && <ErrorMessage erro={eventos.erro} onRetry={eventos.recarregar} />}
