@@ -233,6 +233,14 @@ async function main() {
   verifica('páginas sem repetir nem saltar eventos',
     titulos(pagina1) === 'Começou ontem,Festa de Natal' && pagina1.json.temMais === true &&
     titulos(pagina2) === 'Torneio B' && pagina2.json.temMais === false, [titulos(pagina1), titulos(pagina2)]);
+  await Event.create({ ...evento({ titulo: 'Acabou antes', inicio: daquiA(-60), fim: daquiA(-58) }), organizacao: orgA._id });
+  r = await pedido('GET', '/events?anteriores=true');
+  verifica('anteriores: só os que já terminaram, do mais recente para o mais antigo',
+    titulos(r) === 'Acabou,Acabou antes', titulos(r));
+  r = await pedido('GET', `/events?anteriores=true&organizacao=${orgB._id}`);
+  verifica('... e juntam-se ao filtro da organização', r.status === 200 && titulos(r) === '', titulos(r));
+  r = await pedido('GET', '/events?anteriores=sim');
+  verifica('anteriores com outro valor -> 400', r.status === 400, r);
   r = await pedido('GET', `/events?q=${encodeURIComponent('  COMECOU ')}`);
   verifica('pesquisar no título sem contar maiúsculas, acentos nem espaços', titulos(r) === 'Começou ontem', titulos(r));
   r = await pedido('GET', '/events?q=natal&categoria=desporto');
@@ -299,6 +307,14 @@ async function main() {
   const acabado = await Event.findOne({ titulo: 'Acabou' });
   r = await marcar(ana, acabado, 'vou');
   verifica('marcar um evento que já terminou -> 409', r.status === 409, r);
+  // Pela API não dá para marcar um evento que já acabou: cria-se na base.
+  const marcaAntiga = await Attendance.create({ utilizador: ana.id, evento: acabado._id, tipo: 'vou' });
+  r = await pedido('GET', '/users/me/attendances?anteriores=true', { token: ana.token });
+  verifica('os eventos marcados que já terminaram, à parte',
+    r.status === 200 && r.json.map((x) => `${x.evento.titulo}:${x.tipo}`).join() === 'Acabou:vou', r);
+  r = await pedido('GET', '/users/me/attendances', { token: ana.token });
+  verifica('... e não aparecem na agenda normal', !r.json.some((x) => x.evento.titulo === 'Acabou'), r);
+  await marcaAntiga.deleteOne();
 
   console.log('\nTempo real');
   r = await ligar(undefined);

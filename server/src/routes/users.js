@@ -80,8 +80,10 @@ router.get(
   })
 );
 
-// GET /api/v1/users/me/attendances?tipo=
+// GET /api/v1/users/me/attendances?tipo=&anteriores=
 // "A minha agenda": os eventos marcados que ainda não terminaram, por data.
+// Com "anteriores=true", os que já terminaram, do mais recente para o mais
+// antigo, no máximo 20 (a secção "Eventos anteriores" do Perfil).
 router.get(
   '/me/attendances',
   requireAuth,
@@ -91,8 +93,13 @@ router.get(
     const tipo = readOption(req.query, 'tipo', Attendance.schema.path('tipo').enumValues);
     if (tipo) filtro.tipo = tipo;
 
+    const anteriores = readOption(req.query, 'anteriores', ['true']);
+
     const ids = await Attendance.distinct('evento', filtro);
-    const eventos = await Event.find({ _id: { $in: ids }, fim: { $gt: new Date() } }).sort({ inicio: 1 });
+    const agora = new Date();
+    const eventos = anteriores
+      ? await Event.find({ _id: { $in: ids }, fim: { $lte: agora } }).sort({ inicio: -1 }).limit(20)
+      : await Event.find({ _id: { $in: ids }, fim: { $gt: agora } }).sort({ inicio: 1 });
     const formatados = await formatEvents(eventos, req.user);
     res.json(formatados.map((evento) => ({ tipo: evento.minhaPresenca, evento })));
   })

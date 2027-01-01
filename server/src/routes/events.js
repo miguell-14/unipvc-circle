@@ -36,17 +36,24 @@ function rejectPastEnd(evento) {
   }
 }
 
-// GET /api/v1/events?q=&categoria=&organizacao=&estado=&desde=&ate=&pagina=&limite=
+// GET /api/v1/events?q=&categoria=&organizacao=&estado=&desde=&ate=&anteriores=&pagina=&limite=
 // A agenda. Um evento entra se decorrer em algum momento entre "desde" e "ate":
 // tem de acabar depois de "desde" e de começar antes de "ate". Sem "desde",
 // conta a partir de agora, ou seja, só os que ainda não terminaram.
 // "q" procura no título, sem contar maiúsculas nem acentos (ver readSearch).
+// Com "anteriores=true" é ao contrário: só os que já terminaram, do mais
+// recente para o mais antigo (a secção "Eventos anteriores").
 router.get(
   '/',
   optionalAuth,
   asyncHandler(async (req, res) => {
     const { query } = req;
-    const filtro = { fim: { $gt: readDate(query, 'desde') || new Date() } };
+    const anteriores = readOption(query, 'anteriores', ['true']);
+    const desde = readDate(query, 'desde');
+    const agora = new Date();
+    const filtro = anteriores
+      ? { fim: desde ? { $lte: agora, $gt: desde } : { $lte: agora } }
+      : { fim: { $gt: desde || agora } };
 
     const ate = readDate(query, 'ate');
     const categoria = readOption(query, 'categoria', CATEGORIAS);
@@ -67,7 +74,7 @@ router.get(
     const lista = await listEvents(filtro, {
       // O _id desempata eventos que começam à mesma hora. Sem isso, a ordem
       // deles podia mudar entre páginas e um evento aparecia duas vezes.
-      ordem: { inicio: 1, _id: 1 },
+      ordem: anteriores ? { inicio: -1, _id: -1 } : { inicio: 1, _id: 1 },
       saltar: (readPage(query) - 1) * limite,
       limite,
       user: req.user,
