@@ -72,9 +72,12 @@ export default function AgendaPage() {
   const aDecorrer = verHoje ? porTerminar.filter((e) => eventState(e, agora) === 'decorrer') : [];
   // A API devolve tudo o que decorre nesse dia, mesmo que tenha começado antes.
   // Uma festa que começou na véspera e acaba de madrugada conta só para a
-  // véspera; um evento de vários dias conta para todos.
+  // véspera; um evento de vários dias conta para todos, a não ser que tenha
+  // sido cancelado: aí já não acontece em nenhum, e aparece só no dia em que ia
+  // começar (sem isto, um cancelado de um mês enchia a agenda todos os dias).
   const seguintes = porTerminar.filter(
-    (e) => !aDecorrer.includes(e) && (!dia || new Date(e.inicio) >= dia || isMultiDay(e))
+    (e) => !aDecorrer.includes(e) &&
+      (!dia || new Date(e.inicio) >= dia || (isMultiDay(e) && e.estado !== 'cancelado'))
   );
   const grupos = dia ? [{ dia, eventos: seguintes }] : groupByDay(seguintes);
 
