@@ -135,6 +135,7 @@ Todos os caminhos começam por `/api/v1` e trocam JSON, exceto o envio e a leitu
 | POST | `/events` | organização validada | publica um evento e avisa os seguidores |
 | PATCH | `/events/:id` | organização dona | muda os dados; se mudar a hora ou o local, avisa quem o marcou |
 | POST | `/events/:id/cancel` | organização dona | cancela, com o motivo, e avisa |
+| DELETE | `/events/:id` | organização dona | apaga o evento, só se ninguém o marcou, comentou ou recebeu avisos dele (senão 409: tem de cancelar) |
 | PUT, DELETE | `/events/:id/attendance` | estudante | marca ou desmarca "Vou" ou "Tenho interesse" |
 | GET | `/events/:id/attendees` | com sessão | quem marcou "Vou" e quem marcou "Tenho interesse" (só o nome e a fotografia) |
 | GET | `/events/:id/comments` | todos | comentários, 20 de cada vez (`antes` pede os anteriores) |
