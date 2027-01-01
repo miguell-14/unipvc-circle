@@ -4,6 +4,7 @@ const { requireAuth, optionalAuth, requireRole } = require('../middleware/auth')
 const { requireOrganization, requireValidated } = require('../middleware/organization');
 const { findEvent, findVisibleEvent, visibleOrganizations, assertOwner, formatEvent, listEvents } = require('../services/events');
 const { notifyNewEvent, notifyChangedEvent, notifyCancelledEvent } = require('../services/notifications');
+const { emitToEvent } = require('../realtime');
 const { readOption, readDate, readId, readLimit, readPage } = require('../utils/query');
 const asyncHandler = require('../utils/asyncHandler');
 const HttpError = require('../utils/httpError');
@@ -141,6 +142,16 @@ router.post(
   })
 );
 
+// Depois de marcar ou desmarcar: responde a quem tocou no botão com a sua
+// marcação e as contagens novas, e envia as contagens ao vivo a quem tem a
+// página do evento aberta (a mesma sala dos comentários). A marcação de cada
+// pessoa não vai no aviso, porque é diferente para cada um.
+async function answerAttendance(req, res, evento) {
+  const { minhaPresenca, contagens } = await formatEvent(evento, req.user);
+  emitToEvent(evento._id, 'attendance:update', { evento: String(evento._id), contagens });
+  res.json({ minhaPresenca, contagens });
+}
+
 // PUT /api/v1/events/:id/attendance
 // Corpo: { tipo }   'vou' ou 'interesse'
 router.put(
@@ -159,8 +170,7 @@ router.put(
     // upsert: se já houver registo muda-lhe o tipo, se não houver cria-o.
     await Attendance.updateOne(marca, { tipo }, { upsert: true });
 
-    const { minhaPresenca, contagens } = await formatEvent(evento, req.user);
-    res.json({ minhaPresenca, contagens });
+    await answerAttendance(req, res, evento);
   })
 );
 
@@ -197,8 +207,7 @@ router.delete(
     const evento = await findEvent(req.params.id);
     await Attendance.deleteOne({ utilizador: req.user.id, evento: evento._id });
 
-    const { minhaPresenca, contagens } = await formatEvent(evento, req.user);
-    res.json({ minhaPresenca, contagens });
+    await answerAttendance(req, res, evento);
   })
 );
 

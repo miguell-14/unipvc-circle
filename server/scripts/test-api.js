@@ -521,6 +521,20 @@ async function main() {
   await comentar(rui, festa, 'Ainda há lugares?');
   await espera(300);
   verifica('quem sai da página deixa de receber os comentários', sAna.recebidos.length === 0, sAna.recebidos);
+
+  // A Ana continua com o torneio aberto e o Rui marca e desmarca "Tenho interesse".
+  limpar();
+  r = await marcar(rui, torneio, 'interesse');
+  await espera(300);
+  verifica('marcar "Tenho interesse" chega ao vivo a quem tem o evento aberto, com as contagens novas',
+    JSON.stringify(recebeu(sAna, 'attendance:update')[0]?.dados) ===
+      JSON.stringify({ evento: torneio._id, contagens: r.json.contagens }), sAna.recebidos);
+  limpar();
+  r = await pedido('DELETE', `/events/${torneio._id}/attendance`, { token: rui.token });
+  await espera(300);
+  verifica('... e desmarcar também',
+    JSON.stringify(recebeu(sAna, 'attendance:update')[0]?.dados) ===
+      JSON.stringify({ evento: torneio._id, contagens: r.json.contagens }), sAna.recebidos);
   for (const estranho of [null, 5, ['x'], { toString: 1 }]) {
     sRui.socket.emit('event:join', estranho);
     sRui.socket.emit('event:leave', estranho);
